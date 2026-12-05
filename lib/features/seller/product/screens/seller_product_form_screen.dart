@@ -45,6 +45,12 @@ class _SellerProductFormScreenState
         ? _trimDecimal(widget.existing!.price)
         : null,
   );
+  // What the field starts with; saving sends the key only when the text
+  // differs from this.
+  late final _initialCompareAt =
+      widget.existing?.compareAtPrice?.toString() ?? '';
+  late final _compareAtController =
+      TextEditingController(text: _initialCompareAt);
   late final _weightController = TextEditingController(
     text: widget.existing != null
         ? _trimDecimal(widget.existing!.weight)
@@ -57,6 +63,7 @@ class _SellerProductFormScreenState
   String? _categoryId;
   final List<SellerProductNewImage> _newImages = [];
   String? _errorMessage;
+  final _errorKey = GlobalKey();
 
   /// Stable identities for the variant rows in the provider's list, so each
   /// `_VariantRowEditor`'s own `TextEditingController`s survive provider
@@ -100,6 +107,7 @@ class _SellerProductFormScreenState
     _nameController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
+    _compareAtController.dispose();
     _weightController.dispose();
     _stockController.dispose();
     super.dispose();
@@ -168,21 +176,38 @@ class _SellerProductFormScreenState
     setState(() => _variantRowKeys.removeAt(index));
   }
 
+  /// Shows [message] in the banner at the top of the form and scrolls to it:
+  /// Save is at the bottom, where the banner is out of view.
+  void _showError(String message) {
+    setState(() => _errorMessage = message);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final banner = _errorKey.currentContext;
+      if (banner == null) return;
+      Scrollable.ensureVisible(
+        banner,
+        duration: const Duration(milliseconds: 200),
+      );
+    });
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    // The same parse as the price field's validator, so what was checked is
+    // what is saved.
+    final price = parseWholeNumber(_priceController.text);
+    if (!_formKey.currentState!.validate() || price == null) return;
 
     if (_categoryId == null) {
-      setState(() => _errorMessage = 'Pilih kategori produk');
+      _showError('Pilih kategori produk');
       return;
     }
     if (!_hasExistingImages && _newImages.isEmpty) {
-      setState(() => _errorMessage = 'Tambahkan minimal satu gambar produk');
+      _showError('Tambahkan minimal satu gambar produk');
       return;
     }
 
     final formState = ref.read(sellerProductFormProvider);
     if (formState.hasVariants && formState.variants.isEmpty) {
-      setState(() => _errorMessage = 'Tambahkan minimal satu varian');
+      _showError('Tambahkan minimal satu varian');
       return;
     }
 
@@ -190,7 +215,7 @@ class _SellerProductFormScreenState
 
     final storeId = formState.store?.id;
     if (storeId == null) {
-      setState(() => _errorMessage = 'Data toko belum siap, coba lagi');
+      _showError('Data toko belum siap, coba lagi');
       return;
     }
 
@@ -200,7 +225,10 @@ class _SellerProductFormScreenState
       name: _nameController.text.trim(),
       description: _descriptionController.text.trim(),
       condition: _condition,
-      price: double.tryParse(_priceController.text.trim()) ?? 0,
+      price: price.toDouble(),
+      compareAtPrice: parseWholeNumber(_compareAtController.text),
+      compareAtPriceChanged:
+          _compareAtController.text.trim() != _initialCompareAt,
       weight: double.tryParse(_weightController.text.trim()) ?? 0,
       stock: int.tryParse(_stockController.text.trim()) ?? 0,
       newImages: _newImages,
@@ -218,9 +246,7 @@ class _SellerProductFormScreenState
       Navigator.of(context).pop();
     } else {
       final refreshed = ref.read(sellerProductFormProvider);
-      setState(
-        () => _errorMessage = refreshed.errorMessage ?? 'Gagal menyimpan produk',
-      );
+      _showError(refreshed.errorMessage ?? 'Gagal menyimpan produk');
     }
   }
 
@@ -229,6 +255,9 @@ class _SellerProductFormScreenState
     final formState = ref.watch(sellerProductFormProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
+    // A message of Save, else the one left by a failed load of the store or
+    // the categories.
+    final errorMessage = _errorMessage ?? formState.errorMessage;
 
     return AppScaffold(
       title: _isEditing ? 'Edit Produk' : 'Tambah Produk',
@@ -240,15 +269,16 @@ class _SellerProductFormScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_errorMessage != null) ...[
+                if (errorMessage != null) ...[
                   Container(
+                    key: _errorKey,
                     padding: const EdgeInsets.all(AppTheme.spacingMD),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEE2E2),
                       borderRadius: BorderRadius.circular(AppTheme.radiusXLCard),
                     ),
                     child: Text(
-                      _errorMessage!,
+                      errorMessage,
                       style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
                     ),
                   ),
@@ -324,7 +354,7 @@ class _SellerProductFormScreenState
 
                 TextFormField(
                   controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'Harga (Rp)',
                     helperText: formState.hasVariants
@@ -332,13 +362,31 @@ class _SellerProductFormScreenState
                         : null,
                     helperMaxLines: 2,
                   ),
+                  // Whole rupiah only, as the API requires.
                   validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
+                    final n = parseWholeNumber(v ?? '');
                     if (n == null || n < 0) return 'Harga tidak valid';
                     return null;
                   },
                 ),
                 const SizedBox(height: AppTheme.spacingMD),
+
+                // A variant product takes this from its variants.
+                if (!formState.hasVariants) ...[
+                  TextFormField(
+                    controller: _compareAtController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Harga sebelum diskon (opsional)',
+                      helperText: 'Isi hanya jika barang benar-benar didiskon.',
+                      helperMaxLines: 2,
+                      errorMaxLines: 3,
+                    ),
+                    validator: (v) =>
+                        compareAtPriceError(_priceController.text, v ?? ''),
+                  ),
+                  const SizedBox(height: AppTheme.spacingMD),
+                ],
 
                 TextFormField(
                   controller: _weightController,
@@ -640,6 +688,9 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
         ? ''
         : _SellerProductFormScreenState._trimDecimal(widget.variant.price),
   );
+  late final _initialCompareAt = widget.variant.compareAtPrice?.toString() ?? '';
+  late final _compareAtController =
+      TextEditingController(text: _initialCompareAt);
   late final _stockController = TextEditingController(
     text: widget.variant.stock == 0 ? '' : widget.variant.stock.toString(),
   );
@@ -653,6 +704,7 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _compareAtController.dispose();
     _stockController.dispose();
     _skuController.dispose();
     for (final attr in _attributes) {
@@ -667,14 +719,22 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
       final key = attr.key.text.trim();
       if (key.isNotEmpty) attrs[key] = attr.value.text.trim();
     }
+    final compareAt = _compareAtController.text.trim();
     widget.onChanged(
-      widget.variant.copyWith(
-        name: _nameController.text.trim(),
-        price: double.tryParse(_priceController.text.trim()) ?? 0,
-        stock: int.tryParse(_stockController.text.trim()) ?? 0,
-        sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
-        variantAttributes: attrs,
-      ),
+      widget.variant
+          .copyWith(
+            name: _nameController.text.trim(),
+            // Text that is not a whole number leaves the row's last price;
+            // the field's validator refuses to save it.
+            price: parseWholeNumber(_priceController.text)?.toDouble(),
+            stock: int.tryParse(_stockController.text.trim()) ?? 0,
+            sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
+            variantAttributes: attrs,
+          )
+          .withCompareAtPrice(
+            parseWholeNumber(compareAt),
+            changed: compareAt != _initialCompareAt,
+          ),
     );
   }
 
@@ -744,11 +804,11 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
               Expanded(
                 child: TextFormField(
                   controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Harga (Rp)'),
                   onChanged: (_) => _emitChange(),
                   validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
+                    final n = parseWholeNumber(v ?? '');
                     if (n == null || n < 0) return 'Tidak valid';
                     return null;
                   },
@@ -769,6 +829,19 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppTheme.spacingSM),
+          TextFormField(
+            controller: _compareAtController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Harga sebelum diskon (opsional)',
+              helperText: 'Isi hanya jika barang benar-benar didiskon.',
+              helperMaxLines: 2,
+              errorMaxLines: 3,
+            ),
+            onChanged: (_) => _emitChange(),
+            validator: (v) => compareAtPriceError(_priceController.text, v ?? ''),
           ),
           const SizedBox(height: AppTheme.spacingSM),
           TextFormField(

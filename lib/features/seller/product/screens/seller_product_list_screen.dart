@@ -9,6 +9,7 @@ import 'package:blukios_marketplace/features/seller/product/models/seller_produc
 import 'package:blukios_marketplace/features/seller/product/viewmodels/seller_product_list_viewmodel.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/app_scaffold.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 import 'package:blukios_marketplace/shared/widgets/skeletons.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
@@ -194,6 +195,14 @@ class _ProductCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.titleSm,
                   ),
+                  // As buyers see them on this product's card.
+                  if (product.isVerified || product.isBestSeller) ...[
+                    const SizedBox(height: 4),
+                    ProductBadges(
+                      isVerified: product.isVerified,
+                      isBestSeller: product.isBestSeller,
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     CurrencyFormatter.formatRupiah(product.price),
@@ -201,6 +210,13 @@ class _ProductCard extends StatelessWidget {
                       color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
                     ),
                   ),
+                  if (product.discountPercent != null) ...[
+                    const SizedBox(height: 2),
+                    DiscountLine(
+                      percent: product.discountPercent!,
+                      compareAtPrice: product.compareAtPrice,
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     'Stok: ${product.stock} · Terjual: ${product.totalSold}',

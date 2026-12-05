@@ -4,6 +4,7 @@ import 'package:blukios_marketplace/config/app_theme.dart';
 import 'package:blukios_marketplace/core/utils/currency_formatter.dart';
 import 'package:blukios_marketplace/features/recommendation/models/recommended_product_model.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 
 /// Card for the leaner [RecommendedProductModel] payload returned by the
 /// recommendation service. Deliberately not [ProductCard] — that widget
@@ -36,7 +37,6 @@ class RecommendedProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              flex: 3,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -61,6 +61,15 @@ class RecommendedProductCard extends StatelessWidget {
                             size: AppIconSize.xl, color: muted),
                       ),
                     ),
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
+                    child: ProductBadges(
+                      isVerified: product.isVerified,
+                      isBestSeller: product.isBestSeller,
+                    ),
+                  ),
                   if (product.stock <= 0)
                     Positioned.fill(
                       child: Container(
@@ -76,39 +85,40 @@ class RecommendedProductCard extends StatelessWidget {
                 ],
               ),
             ),
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        product.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.bodySm,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProductCardName(
+                    product.name,
+                    lines: product.discountPercent == null ? 2 : 1,
+                  ),
+                  Text(
+                    CurrencyFormatter.formatRupiah(product.price),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.priceMd.copyWith(
+                      color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
+                    ),
+                  ),
+                  if (product.discountPercent != null)
+                    ProductCardLines(
+                      lines: 1,
+                      child: DiscountLine(
+                        percent: product.discountPercent!,
+                        compareAtPrice: product.compareAtPrice,
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      CurrencyFormatter.formatRupiah(product.price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.priceMd.copyWith(
-                        color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${product.totalSold} terjual',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.labelSm.copyWith(color: muted),
-                    ),
-                  ],
-                ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${product.totalSold} terjual',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.labelSm.copyWith(color: muted),
+                  ),
+                ],
               ),
             ),
           ],

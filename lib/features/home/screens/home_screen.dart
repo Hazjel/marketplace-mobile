@@ -14,6 +14,7 @@ import 'package:blukios_marketplace/features/recommendation/viewmodels/recommend
 import 'package:blukios_marketplace/features/recommendation/widgets/recommended_product_card.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/product_card.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 import 'package:blukios_marketplace/shared/widgets/skeletons.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
@@ -59,6 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.read(homeProductsProvider.notifier).loadFirstPage(),
     ]);
     _loadPersonalizedRecommendations();
+    ref.invalidate(recentlyViewedProvider);
   }
 
   /// Only meaningful for a logged-in user — a guest pseudo-id doesn't match
@@ -99,6 +101,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               )
             else ...[
+              // First, as on the web's home page.
+              const SliverToBoxAdapter(child: _RecentlyViewedSection()),
               const SliverToBoxAdapter(child: _PromoBanner()),
               if (viewModel.categories.isNotEmpty)
                 SliverToBoxAdapter(
@@ -145,11 +149,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   padding: Responsive.getScreenPadding(context)
                       .copyWith(bottom: AppTheme.spacingSM),
                   sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate: ProductGridDelegate(
+                      context,
                       crossAxisCount: Responsive.getGridCrossAxisCount(context),
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      childAspectRatio: 0.62,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
@@ -481,6 +485,50 @@ class _CategoryFallback extends StatelessWidget {
   }
 }
 
+/// "Lanjut cek ini, yuk": the signed-in user's last viewed products as a
+/// horizontal row. Renders nothing for a guest (no request is made), while
+/// loading, when the list is empty and when the request failed.
+class _RecentlyViewedSection extends ConsumerWidget {
+  const _RecentlyViewedSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(authProvider.select((s) => s.currentUser?.id));
+    if (userId == null) return const SizedBox.shrink();
+
+    final products =
+        ref.watch(recentlyViewedProvider(userId)).valueOrNull ?? const [];
+    if (products.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: [
+        const _SectionHeader(title: 'Lanjut cek ini, yuk'),
+        SizedBox(
+          // 160 wide as on the web, at the product grid's 0.62 aspect.
+          height: 258 + productCardExtraHeight(context),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLG),
+            itemCount: products.length,
+            separatorBuilder: (_, __) => const SizedBox(width: AppTheme.spacingSM),
+            itemBuilder: (context, index) {
+              final product = products[index];
+              return SizedBox(
+                width: 160,
+                child: ProductCard(
+                  product: product,
+                  onTap: () =>
+                      context.push(AppRoutes.productDetailPath(product.slug)),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// "Rekomendasi Buat Kamu" (collaborative) / "Sedang Trending" (fallback)
 /// section — only shown for a logged-in user (see [_HomeScreenState]'s
 /// [_loadPersonalizedRecommendations]), and hidden entirely while loading
@@ -505,7 +553,7 @@ class _PersonalizedRecommendationsSection extends ConsumerWidget {
       children: [
         _SectionHeader(title: title),
         SizedBox(
-          height: 232,
+          height: 232 + productCardExtraHeight(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLG),

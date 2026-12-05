@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blukios_marketplace/core/providers.dart';
 import 'package:blukios_marketplace/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:blukios_marketplace/features/home/models/product_model.dart';
+import 'package:blukios_marketplace/features/home/viewmodels/home_viewmodel.dart'
+    show recentlyViewedProvider;
 import 'package:blukios_marketplace/features/recommendation/viewmodels/recommendation_viewmodel.dart';
 
 class ProductDetailData {
@@ -25,6 +27,17 @@ class ProductDetailData {
   /// termurah/total stok) untuk produk bervarian, bukan nilai baris.
   int get effectivePrice => selectedVariant?.price ?? product?.price ?? 0;
   int get effectiveStock => selectedVariant?.stock ?? product?.stock ?? 0;
+
+  /// Harga coret for the price shown, as the web's `displayedDiscount`: the
+  /// selected variant's, else the product's. A selected variant without a
+  /// discount shows none; it does not fall back to the product's (which is
+  /// the cheapest variant's).
+  int? get effectiveDiscountPercent => selectedVariant != null
+      ? selectedVariant!.discountPercent
+      : product?.discountPercent;
+  int? get effectiveCompareAtPrice => selectedVariant != null
+      ? selectedVariant!.compareAtPrice
+      : product?.compareAtPrice;
 
   ProductDetailData copyWith({
     ProductModel? product,
@@ -79,10 +92,19 @@ class ProductDetailNotifier
       // Recommendations & view tracking only make sense once the product's
       // id is known — mirrors web's `fetchProduct` in ProductDetail.vue.
       final userId = ref.read(authProvider).currentUser?.id;
-      ref.read(recommendationRepositoryProvider).trackView(
-            productId: product.id,
-            userId: userId,
-          );
+      // Outlives this page: the user may be back on the home screen before
+      // the request finishes, and `ref` is unusable once this is disposed.
+      final container = ref.container;
+      ref
+          .read(recommendationRepositoryProvider)
+          .trackView(productId: product.id, userId: userId)
+          .then((_) {
+        // The view just recorded belongs in the home screen's "Lanjut cek
+        // ini, yuk" row, which is still mounted underneath this page.
+        if (userId != null) {
+          container.invalidate(recentlyViewedProvider(userId));
+        }
+      });
       ref.read(similarProductsProvider(product.id).notifier).load();
     } catch (e) {
       if (_disposed) return;

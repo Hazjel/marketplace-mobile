@@ -6,6 +6,7 @@ import 'package:blukios_marketplace/core/utils/currency_formatter.dart';
 import 'package:blukios_marketplace/features/home/models/product_model.dart';
 import 'package:blukios_marketplace/features/wishlist/viewmodels/wishlist_viewmodel.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 
 class ProductCard extends ConsumerStatefulWidget {
   final ProductModel product;
@@ -54,8 +55,8 @@ class _ProductCardState extends ConsumerState<ProductCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The photo takes what the text block leaves.
               Expanded(
-                flex: 3,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -80,6 +81,19 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                               size: AppIconSize.xl, color: muted),
                         ),
                       ),
+
+                    // On the photo, not in the text block: that block has no
+                    // spare line at 320dp. Bottom-left keeps clear of the
+                    // wishlist button.
+                    Positioned(
+                      left: 6,
+                      right: 6,
+                      bottom: 6,
+                      child: ProductBadges(
+                        isVerified: product.store?.isVerified ?? false,
+                        isBestSeller: product.isBestSeller,
+                      ),
+                    ),
 
                     // Wishlist toggle. 32px visual + 6px inset keeps the
                     // effective tap area comfortable without covering the image.
@@ -130,32 +144,38 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                 ),
               ),
 
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          product.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.bodySm,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductCardName(
+                      product.name,
+                      lines: product.discountPercent == null ? 2 : 1,
+                    ),
+                    Text(
+                      CurrencyFormatter.formatRupiah(product.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.priceMd.copyWith(
+                        color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
+                      ),
+                    ),
+                    if (product.discountPercent != null)
+                      ProductCardLines(
+                        lines: 1,
+                        child: DiscountLine(
+                          percent: product.discountPercent!,
+                          compareAtPrice: product.compareAtPrice,
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        CurrencyFormatter.formatRupiah(product.price),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.priceMd.copyWith(
-                          color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
+                    const SizedBox(height: 4),
+                    // "terjual" is laid out first and the store name takes
+                    // what is left; the cap makes a count wider than the
+                    // card end in an ellipsis instead of overflowing.
+                    LayoutBuilder(
+                      builder: (context, box) => Row(
                         children: [
                           if (product.store != null) ...[
                             AppIcon(AppIcons.store, size: 11, color: muted),
@@ -170,16 +190,23 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                             ),
                             const SizedBox(width: 6),
                           ],
-                          Text(
-                            '${product.totalSold} terjual',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.labelSm.copyWith(color: muted),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: (box.maxWidth -
+                                      (product.store != null ? 20 : 0))
+                                  .clamp(0, double.infinity),
+                            ),
+                            child: Text(
+                              '${product.totalSold} terjual',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.labelSm.copyWith(color: muted),
+                            ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -12,6 +12,17 @@ class ProductModel {
   /// harga/stok baris yang sesungguhnya dibeli. Pakai [variants] untuk
   /// harga/stok varian spesifik.
   final int price;
+
+  /// "Harga sebelum diskon" and the server's whole-percent discount. Both
+  /// null when there is no discount. Display only: never charged, and the
+  /// percent is the API's `discount_percent`, never computed here. For a
+  /// variant product these are the cheapest variant's.
+  final int? compareAtPrice;
+  final int? discountPercent;
+
+  /// "Terlaris". The API only sends `is_best_seller` where the query
+  /// counted recent sales; absent reads as false.
+  final bool isBestSeller;
   final int stock;
   final double weight;
   final String condition;
@@ -36,6 +47,9 @@ class ProductModel {
     required this.slug,
     this.description,
     required this.price,
+    this.compareAtPrice,
+    this.discountPercent,
+    this.isBestSeller = false,
     required this.stock,
     required this.weight,
     required this.condition,
@@ -60,6 +74,9 @@ class ProductModel {
       slug: json.asString('slug'),
       description: json.asStringOrNull('description'),
       price: json.moneyInt('price'),
+      compareAtPrice: json.moneyIntOrNull('compare_at_price'),
+      discountPercent: discountPercentFromJson(json),
+      isBestSeller: json['is_best_seller'] == true,
       stock: json.asInt('stock'),
       weight: json.asDouble('weight'),
       condition: json.asString('condition', 'new'),
@@ -85,10 +102,22 @@ class ProductModel {
   }
 }
 
+/// The API's `discount_percent`: a whole percent above 0, or null (also when
+/// the key is absent) for "no discount".
+int? discountPercentFromJson(Map<String, dynamic> json) {
+  final value = json['discount_percent'];
+  return value is int && value > 0 ? value : null;
+}
+
 class ProductVariantModel {
   final String id;
   final String name;
   final int price;
+
+  /// This variant's own "harga sebelum diskon" and discount; see
+  /// [ProductModel.compareAtPrice].
+  final int? compareAtPrice;
+  final int? discountPercent;
   final int stock;
   final String? sku;
   final String? image;
@@ -101,6 +130,8 @@ class ProductVariantModel {
     required this.id,
     required this.name,
     required this.price,
+    this.compareAtPrice,
+    this.discountPercent,
     required this.stock,
     this.sku,
     this.image,
@@ -113,6 +144,8 @@ class ProductVariantModel {
       id: json.asString('id'),
       name: json.asString('name'),
       price: json.moneyInt('price'),
+      compareAtPrice: json.moneyIntOrNull('compare_at_price'),
+      discountPercent: discountPercentFromJson(json),
       stock: json.asInt('stock'),
       sku: json.asStringOrNull('sku'),
       image: json.asStringOrNull('image'),
@@ -129,11 +162,15 @@ class StoreMini {
   final String? username;
   final String? logo;
 
+  /// "Resmi": the store was verified by an admin.
+  final bool isVerified;
+
   StoreMini({
     required this.id,
     required this.name,
     this.username,
     this.logo,
+    this.isVerified = false,
   });
 
   factory StoreMini.fromJson(Map<String, dynamic> json) {
@@ -142,6 +179,7 @@ class StoreMini {
       name: json.asString('name'),
       username: json.asStringOrNull('username'),
       logo: json.asStringOrNull('logo'),
+      isVerified: json.asBool('is_verified'),
     );
   }
 }

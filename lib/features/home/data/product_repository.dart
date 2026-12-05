@@ -23,6 +23,17 @@ class ProductRepository {
     return ProductModel.fromJson(response.data['data']);
   }
 
+  /// The signed-in user's last distinct product views, newest first (the
+  /// API caps it at 10). 401 for a guest.
+  Future<List<ProductModel>> getRecentlyViewed() async {
+    final response = await _apiClient.get(ApiConfig.productsRecentlyViewed);
+    final List data = response.data['data'] ?? [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(ProductModel.fromJson)
+        .toList();
+  }
+
   Future<List<CategoryModel>> getCategories() async {
     final response = await _apiClient.get(ApiConfig.categories);
     final List data = response.data['data'];

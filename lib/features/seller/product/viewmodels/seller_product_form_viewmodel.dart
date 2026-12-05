@@ -70,6 +70,9 @@ class SellerProductFormNotifier extends AutoDisposeNotifier<SellerProductFormDat
     try {
       final store = await ref.read(sellerProductRepositoryProvider).getMyStore();
       if (_disposed) return;
+      // Kept at once: saving needs the store, and must not depend on the
+      // category list loading too.
+      state = state.copyWith(store: store);
       // is_parent: false → only sub-categories, which is what
       // ProductStoreRequest/ProductUpdateRequest require.
       final categoriesPage = await ref
@@ -78,7 +81,6 @@ class SellerProductFormNotifier extends AutoDisposeNotifier<SellerProductFormDat
       if (_disposed) return;
 
       state = state.copyWith(
-        store: store,
         categories: categoriesPage.items,
         isLoadingCategories: false,
       );
