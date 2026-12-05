@@ -80,7 +80,7 @@ Future<void> _pumpCard(
 
 /// The product grid of home / search / store / wishlist (2 columns, 16dp side
 /// padding, 12dp gap, aspect 0.62) on a 320dp-wide screen.
-Future<void> _pumpGridAt320(WidgetTester tester, List<Widget> cards) async {
+Future<void> _pumpGridAt320(WidgetTester tester, List<Widget> cards, {double textScale = 1}) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -88,6 +88,10 @@ Future<void> _pumpGridAt320(WidgetTester tester, List<Widget> cards) async {
   await tester.pumpWidget(
     ProviderScope(
       child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Scaffold(
           body: GridView.count(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -101,6 +105,45 @@ Future<void> _pumpGridAt320(WidgetTester tester, List<Widget> cards) async {
       ),
     ),
   );
+}
+
+/// Height of one line of the card's name as the text engine lays it out, not
+/// as the card works it out.
+double _nameLineHeight(double textScale) {
+  final painter = TextPainter(
+    text: TextSpan(text: _longName, style: AppTheme.bodySm),
+    textDirection: TextDirection.ltr,
+    textScaler: TextScaler.linear(textScale),
+    maxLines: 1,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
+/// The texts of [card] sit one under the other, whole, inside the card: the
+/// name gets [nameLines] full lines and nothing is pushed out at the bottom.
+void _expectTextBlockFits(
+  WidgetTester tester,
+  Finder card, {
+  required int nameLines,
+  required double textScale,
+  required List<Finder> below,
+}) {
+  final name = find.descendant(of: card, matching: find.text(_longName));
+  expect(tester.widget<Text>(name).maxLines, nameLines);
+  expect(tester.getSize(name).height, greaterThanOrEqualTo(nameLines * _nameLineHeight(textScale)));
+
+  final cardRect = tester.getRect(card);
+  var bottom = tester.getRect(name).bottom;
+  expect(tester.getRect(name).top, greaterThan(cardRect.top));
+  for (final finder in below) {
+    final rect = tester.getRect(find.descendant(of: card, matching: finder));
+    expect(rect.top, greaterThanOrEqualTo(bottom), reason: '$finder overlaps the text above it');
+    expect(rect.height, greaterThan(0));
+    bottom = rect.bottom;
+  }
+  expect(bottom, lessThanOrEqualTo(cardRect.bottom));
 }
 
 List<String> _badges(WidgetTester tester) {
@@ -162,64 +205,70 @@ void main() {
       expect(_badges(tester), isEmpty);
     });
 
-    // A layout overflow is a FlutterError; takeException() surfaces it.
-    //
-    // No store on these products: the store/"terjual" row, which this feature
-    // does not touch, overflows sideways at this width in the test font (every
-    // glyph is as wide as the font size, about twice the app font), so a card
-    // with a store cannot be checked here. "Resmi" at this width is covered by
-    // the RecommendedProductCard test below, which has no such row.
-    testWidgets('fits a 320dp screen with a badge, a discount and long texts', (tester) async {
+    // The grid cell of home / search / store / wishlist on a 320dp phone, at
+    // the default and at a larger system text size. A layout overflow is a
+    // FlutterError; takeException() surfaces it. The test font is about twice
+    // as wide as the app's, so the store name and the old price are squeezed
+    // out here; what is checked is that nothing overflows and no line is cut.
+    for (final textScale in const [1.0, 1.3]) {
+      for (final discounted in const [true, false]) {
+        testWidgets(
+            'at 320dp and ${textScale}x text a card ${discounted ? 'with' : 'without'} a discount '
+            'shows ${discounted ? 'one whole name line' : 'two whole name lines'} and does not overflow',
+            (tester) async {
+          await _pumpGridAt320(
+            tester,
+            [
+              ProductCard(
+                product: _product(
+                  name: _longName,
+                  price: 999999999,
+                  compareAtPrice: discounted ? 1999999999 : null,
+                  discountPercent: discounted ? 50 : null,
+                  isBestSeller: true,
+                  isVerified: true,
+                ),
+              ),
+            ],
+            textScale: textScale,
+          );
+
+          expect(tester.takeException(), isNull);
+          final card = find.byType(ProductCard);
+          expect(tester.getSize(card).width, 138);
+          expect(_badges(tester), ['Resmi', 'Terlaris']);
+          expect(find.text('Toko Elektronik Jaya Abadi'), findsOneWidget);
+          expect(find.text('-50%'), discounted ? findsOneWidget : findsNothing);
+
+          _expectTextBlockFits(
+            tester,
+            card,
+            nameLines: discounted ? 1 : 2,
+            textScale: textScale,
+            below: [
+              find.text(CurrencyFormatter.formatRupiah(999999999)),
+              if (discounted) find.text('-50%'),
+              find.text('12 terjual'),
+            ],
+          );
+          // The photo gives up the room, and keeps most of the card.
+          expect(tester.getRect(find.text(_longName)).top - tester.getRect(card).top, greaterThan(100));
+        });
+      }
+    }
+
+    // The text block is equally high either way, so the photos of a row line up.
+    testWidgets('cards with and without a discount have photos of the same height', (tester) async {
       await _pumpGridAt320(tester, [
-        ProductCard(
-          product: _product(
-            name: _longName,
-            price: 999999999,
-            compareAtPrice: 1999999999,
-            discountPercent: 50,
-            isBestSeller: true,
-            withStore: false,
-          ),
-        ),
-        ProductCard(product: _product(name: _longName, withStore: false)),
+        ProductCard(product: _product(name: _longName, compareAtPrice: 150000, discountPercent: 33)),
+        ProductCard(product: _product(name: 'Kabel')),
       ]);
 
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.byType(ProductCard).first).width, 138);
-      expect(find.text('-50%'), findsOneWidget);
-      expect(_badges(tester), ['Terlaris']);
-
-      // With the discount line there is room for one whole line of the name,
-      // without it for two: never a line cut in half.
-      final lineHeight = AppTheme.bodySm.fontSize! * AppTheme.bodySm.height!;
-      final names = find.text(_longName);
-      expect(tester.widget<Text>(names.at(0)).maxLines, 1);
-      expect(tester.getSize(names.at(0)).height, greaterThanOrEqualTo(lineHeight));
-      expect(tester.widget<Text>(names.at(1)).maxLines, 2);
-      expect(tester.getSize(names.at(1)).height, greaterThanOrEqualTo(2 * lineHeight));
-    });
-
-    // Height only: the card is as tall as a 320dp grid cell but wider, because
-    // at this font size the test font's "terjual" text alone is wider than the
-    // real cell.
-    testWidgets('the text block still fits a 320dp cell height at 1.3x system font size', (tester) async {
-      await _pumpCard(
-        tester,
-        ProductCard(
-          product: _product(
-            name: _longName,
-            price: 999999999,
-            compareAtPrice: 1999999999,
-            discountPercent: 50,
-            isBestSeller: true,
-          ),
-        ),
-        size: const Size(220, 138 / 0.62),
-        textScale: 1.3,
+      expect(
+        tester.getTopLeft(find.text(_longName)).dy,
+        moreOrLessEquals(tester.getTopLeft(find.text('Kabel')).dy, epsilon: 0.01),
       );
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('-50%'), findsOneWidget);
     });
   });
 
@@ -247,26 +296,39 @@ void main() {
       expect(_struck(tester, 1500000).style?.decoration, TextDecoration.lineThrough);
     });
 
-    testWidgets('fits a 320dp grid cell with both badges and a discount', (tester) async {
-      await _pumpCard(
-        tester,
-        RecommendedProductCard(
-          product: _recommended({
-            'price': 999999999.0,
-            'compare_at_price': 1999999999,
-            'discount_percent': 50,
-            'is_best_seller': true,
-            'store': {'is_verified': true},
-          }),
-        ),
-        // (320 - 2x16 - 12) / 2 wide, at the grid's 0.62 aspect.
-        size: const Size(138, 138 / 0.62),
-      );
+    for (final textScale in const [1.0, 1.3]) {
+      testWidgets('fits a 320dp grid cell at ${textScale}x text with both badges and a discount', (tester) async {
+        await _pumpCard(
+          tester,
+          RecommendedProductCard(
+            product: _recommended({
+              'price': 999999999.0,
+              'compare_at_price': 1999999999,
+              'discount_percent': 50,
+              'is_best_seller': true,
+              'store': {'is_verified': true},
+            }),
+          ),
+          // (320 - 2x16 - 12) / 2 wide, at the grid's 0.62 aspect.
+          size: const Size(138, 138 / 0.62),
+          textScale: textScale,
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(_badges(tester), ['Resmi', 'Terlaris']);
-      expect(find.text('-50%'), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(_badges(tester), ['Resmi', 'Terlaris']);
+        _expectTextBlockFits(
+          tester,
+          find.byType(RecommendedProductCard),
+          nameLines: 1,
+          textScale: textScale,
+          below: [
+            find.text(CurrencyFormatter.formatRupiah(999999999)),
+            find.text('-50%'),
+            find.text('12 terjual'),
+          ],
+        );
+      });
+    }
 
     testWidgets('shows neither for the payload the service sends today', (tester) async {
       await _pumpCard(tester, RecommendedProductCard(product: _recommended()), size: const Size(148, 232));

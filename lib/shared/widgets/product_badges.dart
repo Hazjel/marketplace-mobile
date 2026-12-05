@@ -91,26 +91,52 @@ class DiscountLine extends StatelessWidget {
   }
 }
 
-/// A card's product name: two lines when both fit, else one. The card's text
-/// block has a fixed height, so a name given only part of a second line would
-/// show that line cut in half.
-class ProductCardName extends StatelessWidget {
-  final String name;
+/// A box as high as [lines] lines of a card's product name at the system
+/// text size, with [child] at its top. The height comes from laying out that
+/// many empty lines, not from font size x line height: the text engine rounds
+/// each line.
+///
+/// A card gives the name two lines, or one plus a [DiscountLine] in a
+/// one-line box. Its text block is then equally high with and without a
+/// discount, and a larger text size takes room from the photo, not the name.
+class ProductCardLines extends StatelessWidget {
+  final int lines;
+  final Widget child;
 
-  const ProductCardName(this.name, {super.key});
+  const ProductCardLines({super.key, required this.lines, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTheme.bodySm;
-    final lineHeight =
-        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            '\n' * (lines - 1),
+            maxLines: lines,
+            style: AppTheme.bodySm,
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
 
-    return LayoutBuilder(
-      builder: (context, constraints) => Text(
+class ProductCardName extends StatelessWidget {
+  final String name;
+  final int lines;
+
+  const ProductCardName(this.name, {super.key, required this.lines});
+
+  @override
+  Widget build(BuildContext context) {
+    return ProductCardLines(
+      lines: lines,
+      child: Text(
         name,
-        maxLines: constraints.maxHeight >= 2 * lineHeight ? 2 : 1,
+        maxLines: lines,
         overflow: TextOverflow.ellipsis,
-        style: style,
+        style: AppTheme.bodySm,
       ),
     );
   }

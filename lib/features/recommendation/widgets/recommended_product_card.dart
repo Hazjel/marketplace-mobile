@@ -37,7 +37,6 @@ class RecommendedProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              flex: 3,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -86,36 +85,40 @@ class RecommendedProductCard extends StatelessWidget {
                 ],
               ),
             ),
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: ProductCardName(product.name)),
-                    Text(
-                      CurrencyFormatter.formatRupiah(product.price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.priceMd.copyWith(
-                        color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
-                      ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProductCardName(
+                    product.name,
+                    lines: product.discountPercent == null ? 2 : 1,
+                  ),
+                  Text(
+                    CurrencyFormatter.formatRupiah(product.price),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.priceMd.copyWith(
+                      color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
                     ),
-                    if (product.discountPercent != null)
-                      DiscountLine(
+                  ),
+                  if (product.discountPercent != null)
+                    ProductCardLines(
+                      lines: 1,
+                      child: DiscountLine(
                         percent: product.discountPercent!,
                         compareAtPrice: product.compareAtPrice,
                       ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${product.totalSold} terjual',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.labelSm.copyWith(color: muted),
                     ),
-                  ],
-                ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${product.totalSold} terjual',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.labelSm.copyWith(color: muted),
+                  ),
+                ],
               ),
             ),
           ],

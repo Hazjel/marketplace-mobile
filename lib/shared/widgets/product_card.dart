@@ -55,8 +55,8 @@ class _ProductCardState extends ConsumerState<ProductCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The photo takes what the text block leaves.
               Expanded(
-                flex: 3,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -144,30 +144,38 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                 ),
               ),
 
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // The name takes whatever height the lines below leave.
-                      Expanded(child: ProductCardName(product.name)),
-                      Text(
-                        CurrencyFormatter.formatRupiah(product.price),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.priceMd.copyWith(
-                          color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
-                        ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ProductCardName(
+                      product.name,
+                      lines: product.discountPercent == null ? 2 : 1,
+                    ),
+                    Text(
+                      CurrencyFormatter.formatRupiah(product.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.priceMd.copyWith(
+                        color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
                       ),
-                      if (product.discountPercent != null)
-                        DiscountLine(
+                    ),
+                    if (product.discountPercent != null)
+                      ProductCardLines(
+                        lines: 1,
+                        child: DiscountLine(
                           percent: product.discountPercent!,
                           compareAtPrice: product.compareAtPrice,
                         ),
-                      const SizedBox(height: 4),
-                      Row(
+                      ),
+                    const SizedBox(height: 4),
+                    // "terjual" is laid out first and the store name takes
+                    // what is left; the cap makes a count wider than the
+                    // card end in an ellipsis instead of overflowing.
+                    LayoutBuilder(
+                      builder: (context, box) => Row(
                         children: [
                           if (product.store != null) ...[
                             AppIcon(AppIcons.store, size: 11, color: muted),
@@ -182,16 +190,23 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                             ),
                             const SizedBox(width: 6),
                           ],
-                          Text(
-                            '${product.totalSold} terjual',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.labelSm.copyWith(color: muted),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: (box.maxWidth -
+                                      (product.store != null ? 20 : 0))
+                                  .clamp(0, double.infinity),
+                            ),
+                            child: Text(
+                              '${product.totalSold} terjual',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.labelSm.copyWith(color: muted),
+                            ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
