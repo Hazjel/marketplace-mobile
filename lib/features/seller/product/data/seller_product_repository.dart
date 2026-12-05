@@ -70,7 +70,9 @@ class SellerProductRepository {
       'name': payload.name,
       'description': payload.description,
       'condition': payload.condition,
-      'price': payload.price,
+      // Whole rupiah: the API's `integer` rule rejects "50000.0", which is
+      // how a Dart double is written into a multipart field.
+      'price': payload.price.round(),
       // Sent only when the seller changed it: the API keeps the stored value
       // when the key is absent and clears it on null. Multipart has no null;
       // Dio writes an empty field, which Laravel turns back into null.
@@ -101,7 +103,7 @@ class SellerProductRepository {
             {
               if (variant.id != null) 'id': variant.id,
               'name': variant.name,
-              'price': variant.price,
+              'price': variant.price.round(),
               if (variant.compareAtPriceChanged)
                 'compare_at_price': variant.compareAtPrice,
               'stock': variant.stock,

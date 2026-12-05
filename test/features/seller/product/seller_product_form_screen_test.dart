@@ -260,6 +260,36 @@ void main() {
     });
   });
 
+  // The API takes whole rupiah only (`integer`); a decimal used to be sent on
+  // and rejected there.
+  group('selling price', () {
+    testWidgets('rejects a price with decimals before anything is sent', (tester) async {
+      await pumpForm(tester, _existing(compareAtPrice: null));
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)'), '100000.5');
+      await save(tester);
+
+      expect(find.text('Harga tidak valid'), findsOneWidget);
+      verifyNever(() => repository.updateProduct(any(), any()));
+    });
+
+    testWidgets('rejects a variant price with decimals before anything is sent', (tester) async {
+      await pumpForm(
+        tester,
+        _existing(
+          compareAtPrice: null,
+          variants: const [SellerProductVariantModel(id: 'v1', name: 'Merah', price: 100000, stock: 2)],
+        ),
+      );
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)').last, '100000.5');
+      await save(tester);
+
+      expect(find.text('Tidak valid'), findsOneWidget);
+      verifyNever(() => repository.updateProduct(any(), any()));
+    });
+  });
+
   group('product with variants', () {
     const variants = [
       SellerProductVariantModel(id: 'v1', name: 'Merah', price: 100000, compareAtPrice: 120000, stock: 2),

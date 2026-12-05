@@ -334,7 +334,7 @@ class _SellerProductFormScreenState
 
                 TextFormField(
                   controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'Harga (Rp)',
                     helperText: formState.hasVariants
@@ -342,8 +342,9 @@ class _SellerProductFormScreenState
                         : null,
                     helperMaxLines: 2,
                   ),
+                  // Whole rupiah only, as the API requires.
                   validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
+                    final n = int.tryParse((v ?? '').trim());
                     if (n == null || n < 0) return 'Harga tidak valid';
                     return null;
                   },
@@ -781,11 +782,11 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
               Expanded(
                 child: TextFormField(
                   controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Harga (Rp)'),
                   onChanged: (_) => _emitChange(),
                   validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
+                    final n = int.tryParse((v ?? '').trim());
                     if (n == null || n < 0) return 'Tidak valid';
                     return null;
                   },
