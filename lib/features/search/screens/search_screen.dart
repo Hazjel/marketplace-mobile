@@ -12,6 +12,7 @@ import 'package:blukios_marketplace/features/search/models/search_suggestions_mo
 import 'package:blukios_marketplace/features/search/viewmodels/search_viewmodel.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/product_card.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -448,12 +449,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.62,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-            ),
+            gridDelegate: ProductGridDelegate(context, crossAxisCount: 2),
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final product = searchState.items[index];

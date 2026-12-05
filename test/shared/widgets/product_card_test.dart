@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:blukios_marketplace/config/app_theme.dart';
@@ -6,7 +7,9 @@ import 'package:blukios_marketplace/core/utils/currency_formatter.dart';
 import 'package:blukios_marketplace/features/home/models/product_model.dart';
 import 'package:blukios_marketplace/features/recommendation/models/recommended_product_model.dart';
 import 'package:blukios_marketplace/features/recommendation/widgets/recommended_product_card.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 import 'package:blukios_marketplace/shared/widgets/product_card.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 
 // Mirrors the web's ProductCard.test.js (PR #60): badges "Resmi" then
 // "Terlaris", and the "-N%" + struck price line only with a discount.
@@ -54,12 +57,15 @@ RecommendedProductModel _recommended([Map<String, dynamic> extra = const {}]) {
   });
 }
 
-/// One card in a box of the given size, on a phone-sized surface.
+/// One card in a box of the given size, on a phone-sized surface. With
+/// [inRow] the box is as high as the screens' horizontal rows make it: [size]
+/// at the default text size, higher by [productCardExtraHeight] at a larger one.
 Future<void> _pumpCard(
   WidgetTester tester,
   Widget card, {
   Size size = const Size(160, 258),
   double textScale = 1,
+  bool inRow = false,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -70,7 +76,13 @@ Future<void> _pumpCard(
         ),
         home: Scaffold(
           body: Center(
-            child: SizedBox(width: size.width, height: size.height, child: card),
+            child: Builder(
+              builder: (context) => SizedBox(
+                width: size.width,
+                height: size.height + (inRow ? productCardExtraHeight(context) : 0),
+                child: card,
+              ),
+            ),
           ),
         ),
       ),
@@ -78,8 +90,9 @@ Future<void> _pumpCard(
   );
 }
 
-/// The product grid of home / search / store / wishlist (2 columns, 16dp side
-/// padding, 12dp gap, aspect 0.62) on a 320dp-wide screen.
+/// The product grid of the home screen (2 columns, 16dp side padding, 12dp
+/// gap, [ProductGridDelegate]) on a 320dp-wide screen. Search, store and
+/// wishlist use the same delegate with slightly wider cells.
 Future<void> _pumpGridAt320(WidgetTester tester, List<Widget> cards, {double textScale = 1}) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
@@ -93,13 +106,18 @@ Future<void> _pumpGridAt320(WidgetTester tester, List<Widget> cards, {double tex
           child: child!,
         ),
         home: Scaffold(
-          body: GridView.count(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.62,
-            children: cards,
+          body: Builder(
+            builder: (context) => GridView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              gridDelegate: ProductGridDelegate(
+                context,
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+              ),
+              itemCount: cards.length,
+              itemBuilder: (_, index) => cards[index],
+            ),
           ),
         ),
       ),
@@ -145,6 +163,28 @@ void _expectTextBlockFits(
   }
   expect(bottom, lessThanOrEqualTo(cardRect.bottom));
 }
+
+/// Both badges are whole, on the card's photo: inside the card and above its
+/// text block, neither cut off at the top nor hanging out of the card.
+void _expectBadgesOnPhoto(WidgetTester tester, Finder card) {
+  final cardRect = tester.getRect(card);
+  final nameTop = tester.getRect(find.descendant(of: card, matching: find.text(_longName))).top;
+  final box = tester.getRect(find.descendant(of: card, matching: find.byType(ProductBadges)));
+
+  expect(box.top, greaterThanOrEqualTo(cardRect.top));
+  expect(box.left, greaterThanOrEqualTo(cardRect.left));
+  expect(box.right, lessThanOrEqualTo(cardRect.right));
+  expect(box.bottom, lessThanOrEqualTo(nameTop));
+  for (final label in const ['Resmi', 'Terlaris']) {
+    final rect = tester.getRect(find.descendant(of: card, matching: find.text(label)));
+    expect(rect.height, greaterThan(0));
+    expect(box.contains(rect.topLeft) && rect.bottom <= box.bottom, isTrue, reason: '$label is outside the badge box');
+  }
+}
+
+/// Height of [card]'s photo: from the card's top to its text block.
+double _photoHeight(WidgetTester tester, Finder card) =>
+    tester.getRect(find.descendant(of: card, matching: find.text(_longName))).top - tester.getRect(card).top;
 
 List<String> _badges(WidgetTester tester) {
   final found = <(double, String)>[
@@ -205,16 +245,20 @@ void main() {
       expect(_badges(tester), isEmpty);
     });
 
-    // The grid cell of home / search / store / wishlist on a 320dp phone, at
-    // the default and at a larger system text size. A layout overflow is a
-    // FlutterError; takeException() surfaces it. The test font is about twice
-    // as wide as the app's, so the store name and the old price are squeezed
-    // out here; what is checked is that nothing overflows and no line is cut.
-    for (final textScale in const [1.0, 1.3]) {
+    // The grid cell of the home screen on a 320dp phone, at the default system
+    // text size, a larger one and Android's largest (2.0x). A layout overflow
+    // is a FlutterError; takeException() surfaces it. Font: Flutter's test
+    // font, not the app's Plus Jakarta Sans (the app fetches that at run time,
+    // which a test cannot). Its glyphs are about twice as wide, so the store
+    // name and the old price are squeezed out and the badges wrap sooner;
+    // what is checked is that nothing overflows, no line is cut and the
+    // badges stay on the photo.
+    for (final textScale in const [1.0, 1.3, 2.0]) {
       for (final discounted in const [true, false]) {
         testWidgets(
             'at 320dp and ${textScale}x text a card ${discounted ? 'with' : 'without'} a discount '
-            'shows ${discounted ? 'one whole name line' : 'two whole name lines'} and does not overflow',
+            'shows ${discounted ? 'one whole name line' : 'two whole name lines'}, keeps both badges on its photo '
+            'and does not overflow',
             (tester) async {
           await _pumpGridAt320(
             tester,
@@ -251,11 +295,27 @@ void main() {
               find.text('12 terjual'),
             ],
           );
-          // The photo gives up the room, and keeps most of the card.
-          expect(tester.getRect(find.text(_longName)).top - tester.getRect(card).top, greaterThan(100));
+          _expectBadgesOnPhoto(tester, card);
         });
       }
     }
+
+    // The cell grows by what the text block grows, so the photo, and with it
+    // the room for the badges, is the same at every text size.
+    testWidgets('the photo is as high at 2.0x text as at the default size', (tester) async {
+      final card = find.byType(ProductCard);
+      final product = _product(name: _longName, isBestSeller: true, isVerified: true);
+
+      await _pumpGridAt320(tester, [ProductCard(product: product)]);
+      final photo = _photoHeight(tester, card);
+      final cardHeight = tester.getSize(card).height;
+      expect(cardHeight, moreOrLessEquals(138 / 0.62, epsilon: 0.01));
+
+      await _pumpGridAt320(tester, [ProductCard(product: product)], textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(_photoHeight(tester, card), moreOrLessEquals(photo, epsilon: 0.01));
+      expect(tester.getSize(card).height, greaterThan(cardHeight + 50));
+    });
 
     // The text block is equally high either way, so the photos of a row line up.
     testWidgets('cards with and without a discount have photos of the same height', (tester) async {
@@ -296,8 +356,14 @@ void main() {
       expect(_struck(tester, 1500000).style?.decoration, TextDecoration.lineThrough);
     });
 
-    for (final textScale in const [1.0, 1.3]) {
-      testWidgets('fits a 320dp grid cell at ${textScale}x text with both badges and a discount', (tester) async {
+    // 148 wide in the "Rekomendasi" and "Produk Serupa" rows, whose height
+    // follows the text size like the grid's cells.
+    for (final textScale in const [1.0, 1.3, 2.0]) {
+      testWidgets('fits its row at ${textScale}x text with both badges on its photo and a discount', (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
         await _pumpCard(
           tester,
           RecommendedProductCard(
@@ -309,16 +375,17 @@ void main() {
               'store': {'is_verified': true},
             }),
           ),
-          // (320 - 2x16 - 12) / 2 wide, at the grid's 0.62 aspect.
-          size: const Size(138, 138 / 0.62),
+          size: const Size(148, 232),
           textScale: textScale,
+          inRow: true,
         );
 
         expect(tester.takeException(), isNull);
+        final card = find.byType(RecommendedProductCard);
         expect(_badges(tester), ['Resmi', 'Terlaris']);
         _expectTextBlockFits(
           tester,
-          find.byType(RecommendedProductCard),
+          card,
           nameLines: 1,
           textScale: textScale,
           below: [
@@ -327,6 +394,7 @@ void main() {
             find.text('12 terjual'),
           ],
         );
+        _expectBadgesOnPhoto(tester, card);
       });
     }
 
@@ -336,6 +404,70 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_badges(tester), isEmpty);
       expect(find.textContaining('%'), findsNothing);
+    });
+  });
+
+  group('ProductGridDelegate', () {
+    Future<ProductGridDelegate> delegateAt(WidgetTester tester, double textScale) async {
+      late ProductGridDelegate delegate;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: Builder(
+            builder: (context) {
+              delegate = ProductGridDelegate(context, crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return delegate;
+    }
+
+    // 288 = a 320dp screen less 16dp padding on both sides.
+    const constraints = SliverConstraints(
+      axisDirection: AxisDirection.down,
+      growthDirection: GrowthDirection.forward,
+      userScrollDirection: ScrollDirection.idle,
+      scrollOffset: 0,
+      precedingScrollExtent: 0,
+      overlap: 0,
+      remainingPaintExtent: 640,
+      crossAxisExtent: 288,
+      crossAxisDirection: AxisDirection.right,
+      viewportMainAxisExtent: 640,
+      remainingCacheExtent: 640,
+      cacheOrigin: 0,
+    );
+
+    testWidgets('keeps the 0.62 cells at the default text size and below it', (tester) async {
+      for (final textScale in const [1.0, 0.85]) {
+        final delegate = await delegateAt(tester, textScale);
+
+        expect(delegate.extraHeight, 0);
+        final geometry = delegate.getLayout(constraints).getGeometryForChildIndex(3);
+        expect(geometry.crossAxisExtent, 138);
+        expect(geometry.mainAxisExtent, moreOrLessEquals(138 / 0.62, epsilon: 0.01));
+      }
+    });
+
+    testWidgets('makes the cells higher, not wider, at a larger text size', (tester) async {
+      final normal = (await delegateAt(tester, 1)).getLayout(constraints);
+      final delegate = await delegateAt(tester, 2);
+      final large = delegate.getLayout(constraints);
+
+      // Two name lines, the price and the "terjual" line, each twice as high.
+      expect(delegate.extraHeight, greaterThan(60));
+      expect(large.getGeometryForChildIndex(0).crossAxisExtent, 138);
+      expect(
+        large.getGeometryForChildIndex(0).mainAxisExtent,
+        moreOrLessEquals(138 / 0.62 + delegate.extraHeight, epsilon: 0.01),
+      );
+      // The second row starts one higher cell and the 12dp gap further down.
+      expect(
+        large.getGeometryForChildIndex(2).scrollOffset - normal.getGeometryForChildIndex(2).scrollOffset,
+        moreOrLessEquals(delegate.extraHeight, epsilon: 0.01),
+      );
     });
   });
 }

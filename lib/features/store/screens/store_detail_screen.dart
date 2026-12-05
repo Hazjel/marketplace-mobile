@@ -10,6 +10,7 @@ import 'package:blukios_marketplace/features/store/viewmodels/store_viewmodel.da
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/app_scaffold.dart';
 import 'package:blukios_marketplace/shared/widgets/product_card.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 import 'package:blukios_marketplace/shared/widgets/skeletons.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
@@ -119,12 +120,7 @@ class _StoreDetailScreenState extends ConsumerState<StoreDetailScreen> {
                   AppTheme.spacingXL,
                 ),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.62,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                  ),
+                  gridDelegate: ProductGridDelegate(context, crossAxisCount: 2),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final product = state.products[index];

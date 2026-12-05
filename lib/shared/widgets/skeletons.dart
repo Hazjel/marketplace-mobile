@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:blukios_marketplace/config/app_theme.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 
 /// Shimmer wrapper — owns the light/dark base colors so the three
 /// skeleton shapes below stay consistent.
@@ -67,11 +68,10 @@ class ProductGridSkeleton extends StatelessWidget {
         // an unbounded-height GridView would fail layout.
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        // As high as the cards that replace it.
+        gridDelegate: ProductGridDelegate(
+          context,
           crossAxisCount: crossAxisCount,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.62,
         ),
         itemCount: itemCount,
         itemBuilder: (_, __) => Container(

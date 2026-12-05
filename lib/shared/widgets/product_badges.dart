@@ -93,12 +93,12 @@ class DiscountLine extends StatelessWidget {
 
 /// A box as high as [lines] lines of a card's product name at the system
 /// text size, with [child] at its top. The height comes from laying out that
-/// many empty lines, not from font size x line height: the text engine rounds
-/// each line.
+/// many lines of an invisible letter, not from font size x line height: the
+/// text engine rounds each line, and an empty line differently again.
 ///
 /// A card gives the name two lines, or one plus a [DiscountLine] in a
 /// one-line box. Its text block is then equally high with and without a
-/// discount, and a larger text size takes room from the photo, not the name.
+/// discount, and as high as `productCardExtraHeight` expects.
 class ProductCardLines extends StatelessWidget {
   final int lines;
   final Widget child;
@@ -111,9 +111,9 @@ class ProductCardLines extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Text(
-            '\n' * (lines - 1),
+            List.filled(lines, 'A').join('\n'),
             maxLines: lines,
-            style: AppTheme.bodySm,
+            style: AppTheme.bodySm.copyWith(color: Colors.transparent),
           ),
         ),
         child,

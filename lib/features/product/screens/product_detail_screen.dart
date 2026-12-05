@@ -14,6 +14,7 @@ import 'package:blukios_marketplace/features/wishlist/viewmodels/wishlist_viewmo
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/app_scaffold.dart';
 import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 import 'package:blukios_marketplace/shared/widgets/skeletons.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
@@ -207,7 +208,7 @@ class _SimilarProductsSection extends ConsumerWidget {
             child: Text('Produk Serupa', style: AppTheme.titleLg),
           ),
           SizedBox(
-            height: 232,
+            height: 232 + productCardExtraHeight(context),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLG),

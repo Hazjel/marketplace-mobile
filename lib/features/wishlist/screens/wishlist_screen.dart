@@ -7,6 +7,7 @@ import 'package:blukios_marketplace/features/wishlist/viewmodels/wishlist_viewmo
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/app_scaffold.dart';
 import 'package:blukios_marketplace/shared/widgets/product_card.dart';
+import 'package:blukios_marketplace/shared/widgets/product_grid.dart';
 import 'package:blukios_marketplace/shared/widgets/skeletons.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
@@ -51,12 +52,7 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
                       child: GridView.builder(
                         padding: const EdgeInsets.all(AppTheme.spacingMD),
                         gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.62,
-                          crossAxisSpacing: 10,
-                          mainAxisSpacing: 10,
-                        ),
+                            ProductGridDelegate(context, crossAxisCount: 2),
                         itemCount: state.products.length,
                         itemBuilder: (context, index) {
                           final product = state.products[index];
