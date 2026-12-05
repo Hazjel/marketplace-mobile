@@ -1,4 +1,6 @@
 import 'package:blukios_marketplace/core/utils/json.dart';
+import 'package:blukios_marketplace/features/home/models/product_model.dart'
+    show discountPercentFromJson;
 
 /// Product as seen by its own seller — includes fields the public
 /// [ProductModel] (home feature) doesn't need, like every product image
@@ -16,6 +18,13 @@ class SellerProductModel {
   /// stored value that is not above the price, so null here does not prove
   /// nothing is stored.
   final int? compareAtPrice;
+
+  /// The API's `discount_percent`, `is_best_seller` and the store's
+  /// `is_verified`, read as [ProductModel] reads them: what buyers see on
+  /// this product's card.
+  final int? discountPercent;
+  final bool isBestSeller;
+  final bool isVerified;
   final double weight;
   final int stock;
   final int totalSold;
@@ -40,6 +49,9 @@ class SellerProductModel {
     required this.condition,
     required this.price,
     this.compareAtPrice,
+    this.discountPercent,
+    this.isBestSeller = false,
+    this.isVerified = false,
     required this.weight,
     required this.stock,
     required this.totalSold,
@@ -58,6 +70,7 @@ class SellerProductModel {
 
   factory SellerProductModel.fromJson(Map<String, dynamic> json) {
     final category = json['product_category'];
+    final store = json['store'];
     return SellerProductModel(
       id: json.asString('id'),
       name: json.asString('name'),
@@ -66,6 +79,9 @@ class SellerProductModel {
       condition: json.asString('condition', 'new'),
       price: json.moneyInt('price').toDouble(),
       compareAtPrice: json.moneyIntOrNull('compare_at_price'),
+      discountPercent: discountPercentFromJson(json),
+      isBestSeller: json['is_best_seller'] == true,
+      isVerified: store is Map<String, dynamic> && store.asBool('is_verified'),
       weight: json.asDouble('weight'),
       stock: json.asInt('stock'),
       totalSold: json.asInt('total_sold'),
