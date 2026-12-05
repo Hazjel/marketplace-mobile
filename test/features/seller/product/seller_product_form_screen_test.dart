@@ -336,6 +336,43 @@ void main() {
     });
   });
 
+  // Product::MAX_PRICE on the API: the form says so itself instead of sending.
+  group('maximum harga sebelum diskon', () {
+    const aboveMax = 'Harga sebelum diskon tidak boleh lebih besar dari Rp1.000.000.000.000.';
+
+    testWidgets('accepts Rp1.000.000.000.000 and refuses one rupiah more', (tester) async {
+      await pumpForm(tester, _existing(compareAtPrice: null));
+      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)'), '900000000000');
+
+      await tester.enterText(compareAtFields(), '1000000000001');
+      await save(tester);
+
+      expect(find.text(aboveMax), findsOneWidget);
+      verifyNever(() => repository.updateProduct(any(), any()));
+
+      await tester.enterText(compareAtFields(), '1000000000000');
+      await save(tester);
+
+      expect(sentUpdate().compareAtPrice, 1000000000000);
+    });
+
+    testWidgets('refuses a variant value above the maximum', (tester) async {
+      await pumpForm(
+        tester,
+        _existing(
+          compareAtPrice: null,
+          variants: const [SellerProductVariantModel(id: 'v1', name: 'Merah', price: 900000000000, stock: 2)],
+        ),
+      );
+
+      await tester.enterText(compareAtFields(), '1000000000001');
+      await save(tester);
+
+      expect(find.text(aboveMax), findsOneWidget);
+      verifyNever(() => repository.updateProduct(any(), any()));
+    });
+  });
+
   group('product with variants', () {
     const variants = [
       SellerProductVariantModel(id: 'v1', name: 'Merah', price: 100000, compareAtPrice: 120000, stock: 2),

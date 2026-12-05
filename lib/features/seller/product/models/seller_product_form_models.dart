@@ -29,17 +29,23 @@ const _compareAtMustBeHigher =
 const _compareAtMaxDiscount =
     'Diskon maksimal 90%. Periksa lagi harga sebelum diskon.';
 
+/// The API's `Product::MAX_PRICE`.
+const maxPrice = 1000000000000;
+const _compareAtAboveMax =
+    'Harga sebelum diskon tidak boleh lebih besar dari Rp1.000.000.000.000.';
+
 /// The API's `CompareAtPrice` rule with its messages (web:
-/// `compareAtPriceError`), on the raw field texts: optional, a whole number
-/// above the selling price, at most 90% off. Returns null when [compareAt] is
-/// acceptable. A [price] that is not a whole number is its own field's error,
-/// so nothing is compared against it.
+/// `compareAtPriceError`) and its price cap, on the raw field texts: optional,
+/// a whole number up to [maxPrice], above the selling price, at most 90% off.
+/// Returns null when [compareAt] is acceptable. A [price] that is not a whole
+/// number is its own field's error, so nothing is compared against it.
 String? compareAtPriceError(String price, String compareAt) {
   final text = compareAt.trim();
   if (text.isEmpty) return null;
 
   final value = parseWholeNumber(text);
   if (value == null || value < 1) return _compareAtMustBeHigher;
+  if (value > maxPrice) return _compareAtAboveMax;
 
   final sellingPrice = parseWholeNumber(price);
   if (sellingPrice == null) return null;

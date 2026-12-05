@@ -14,6 +14,7 @@ class MockApiClient extends Mock implements ApiClient {}
 const _mustBeHigher =
     'Harga sebelum diskon harus lebih tinggi dari harga jual. Naikkan atau kosongkan harga sebelum diskon.';
 const _maxDiscount = 'Diskon maksimal 90%. Periksa lagi harga sebelum diskon.';
+const _aboveMax = 'Harga sebelum diskon tidak boleh lebih besar dari Rp1.000.000.000.000.';
 
 Map<String, dynamic> _productJson([Map<String, dynamic> extra = const {}]) => {
       'id': 'p1',
@@ -86,6 +87,16 @@ void main() {
       expect(compareAtPriceError('10000', '100000'), isNull);
       expect(compareAtPriceError('10000', '100001'), _maxDiscount);
       expect(compareAtPriceError('1000', '1000000'), _maxDiscount);
+    });
+
+    // Product::MAX_PRICE on the API; checked before the discount, as there.
+    test('accepts the maximum price and rejects one rupiah more', () {
+      expect(compareAtPriceError('900000000000', '1000000000000'), isNull);
+      expect(compareAtPriceError('900000000000', '1000000000001'), _aboveMax);
+      // Also when the discount would be above 90%, or the price is not a number.
+      expect(compareAtPriceError('1000', '1000000000001'), _aboveMax);
+      expect(compareAtPriceError('', '1000000000001'), _aboveMax);
+      expect(compareAtPriceError('1000', '1000000000000'), _maxDiscount);
     });
 
     test('rejects a value that is not a whole number', () {
