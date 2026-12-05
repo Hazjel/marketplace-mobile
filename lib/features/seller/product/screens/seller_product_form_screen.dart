@@ -45,6 +45,12 @@ class _SellerProductFormScreenState
         ? _trimDecimal(widget.existing!.price)
         : null,
   );
+  // What the field starts with; saving sends the key only when the text
+  // differs from this.
+  late final _initialCompareAt =
+      widget.existing?.compareAtPrice?.toString() ?? '';
+  late final _compareAtController =
+      TextEditingController(text: _initialCompareAt);
   late final _weightController = TextEditingController(
     text: widget.existing != null
         ? _trimDecimal(widget.existing!.weight)
@@ -100,6 +106,7 @@ class _SellerProductFormScreenState
     _nameController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
+    _compareAtController.dispose();
     _weightController.dispose();
     _stockController.dispose();
     super.dispose();
@@ -201,6 +208,9 @@ class _SellerProductFormScreenState
       description: _descriptionController.text.trim(),
       condition: _condition,
       price: double.tryParse(_priceController.text.trim()) ?? 0,
+      compareAtPrice: int.tryParse(_compareAtController.text.trim()),
+      compareAtPriceChanged:
+          _compareAtController.text.trim() != _initialCompareAt,
       weight: double.tryParse(_weightController.text.trim()) ?? 0,
       stock: int.tryParse(_stockController.text.trim()) ?? 0,
       newImages: _newImages,
@@ -339,6 +349,23 @@ class _SellerProductFormScreenState
                   },
                 ),
                 const SizedBox(height: AppTheme.spacingMD),
+
+                // A variant product takes this from its variants.
+                if (!formState.hasVariants) ...[
+                  TextFormField(
+                    controller: _compareAtController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Harga sebelum diskon (opsional)',
+                      helperText: 'Isi hanya jika barang benar-benar didiskon.',
+                      helperMaxLines: 2,
+                      errorMaxLines: 3,
+                    ),
+                    validator: (v) =>
+                        compareAtPriceError(_priceController.text, v ?? ''),
+                  ),
+                  const SizedBox(height: AppTheme.spacingMD),
+                ],
 
                 TextFormField(
                   controller: _weightController,
@@ -640,6 +667,9 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
         ? ''
         : _SellerProductFormScreenState._trimDecimal(widget.variant.price),
   );
+  late final _initialCompareAt = widget.variant.compareAtPrice?.toString() ?? '';
+  late final _compareAtController =
+      TextEditingController(text: _initialCompareAt);
   late final _stockController = TextEditingController(
     text: widget.variant.stock == 0 ? '' : widget.variant.stock.toString(),
   );
@@ -653,6 +683,7 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _compareAtController.dispose();
     _stockController.dispose();
     _skuController.dispose();
     for (final attr in _attributes) {
@@ -667,14 +698,20 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
       final key = attr.key.text.trim();
       if (key.isNotEmpty) attrs[key] = attr.value.text.trim();
     }
+    final compareAt = _compareAtController.text.trim();
     widget.onChanged(
-      widget.variant.copyWith(
-        name: _nameController.text.trim(),
-        price: double.tryParse(_priceController.text.trim()) ?? 0,
-        stock: int.tryParse(_stockController.text.trim()) ?? 0,
-        sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
-        variantAttributes: attrs,
-      ),
+      widget.variant
+          .copyWith(
+            name: _nameController.text.trim(),
+            price: double.tryParse(_priceController.text.trim()) ?? 0,
+            stock: int.tryParse(_stockController.text.trim()) ?? 0,
+            sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
+            variantAttributes: attrs,
+          )
+          .withCompareAtPrice(
+            int.tryParse(compareAt),
+            changed: compareAt != _initialCompareAt,
+          ),
     );
   }
 
@@ -769,6 +806,19 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppTheme.spacingSM),
+          TextFormField(
+            controller: _compareAtController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Harga sebelum diskon (opsional)',
+              helperText: 'Isi hanya jika barang benar-benar didiskon.',
+              helperMaxLines: 2,
+              errorMaxLines: 3,
+            ),
+            onChanged: (_) => _emitChange(),
+            validator: (v) => compareAtPriceError(_priceController.text, v ?? ''),
           ),
           const SizedBox(height: AppTheme.spacingSM),
           TextFormField(

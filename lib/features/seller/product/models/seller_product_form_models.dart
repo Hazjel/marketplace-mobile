@@ -19,6 +19,30 @@ class SellerProductNewImage {
   }
 }
 
+const _compareAtMustBeHigher =
+    'Harga sebelum diskon harus lebih tinggi dari harga jual. Naikkan atau kosongkan harga sebelum diskon.';
+const _compareAtMaxDiscount =
+    'Diskon maksimal 90%. Periksa lagi harga sebelum diskon.';
+
+/// The API's `CompareAtPrice` rule with its messages (web:
+/// `compareAtPriceError`), on the raw field texts: optional, a whole number
+/// above the selling price, at most 90% off. Returns null when [compareAt] is
+/// acceptable. A [price] that is not a whole number is its own field's error,
+/// so nothing is compared against it.
+String? compareAtPriceError(String price, String compareAt) {
+  final text = compareAt.trim();
+  if (text.isEmpty) return null;
+
+  final value = int.tryParse(text);
+  if (value == null || value < 1) return _compareAtMustBeHigher;
+
+  final sellingPrice = int.tryParse(price.trim());
+  if (sellingPrice == null) return null;
+  if (value <= sellingPrice) return _compareAtMustBeHigher;
+  if ((value - sellingPrice) * 100 > value * 90) return _compareAtMaxDiscount;
+  return null;
+}
+
 /// Everything [SellerProductRepository.createProduct] /
 /// `updateProduct` need, assembled by the form screen from its controllers.
 class SellerProductPayload {
@@ -28,6 +52,16 @@ class SellerProductPayload {
   final String description;
   final String condition; // 'new' | 'second'
   final double price;
+
+  /// "Harga sebelum diskon" of a product without variants (a variant product
+  /// takes it from its variants); null for none.
+  final int? compareAtPrice;
+
+  /// Whether the seller changed [compareAtPrice] in the form. Only then is
+  /// the key sent (null clears the stored value). Otherwise it is left out
+  /// and the API keeps what it has, so saving the form never wipes a harga
+  /// coret the seller did not touch.
+  final bool compareAtPriceChanged;
   final double weight;
   final int stock;
 
@@ -58,6 +92,8 @@ class SellerProductPayload {
     required this.description,
     required this.condition,
     required this.price,
+    this.compareAtPrice,
+    this.compareAtPriceChanged = false,
     required this.weight,
     required this.stock,
     this.newImages = const [],

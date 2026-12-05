@@ -10,6 +10,12 @@ class SellerProductModel {
   final String description;
   final String condition; // 'new' | 'second'
   final double price;
+
+  /// "Harga sebelum diskon", whole rupiah; null when there is none. For a
+  /// product with variants this is the cheapest variant's. The API hides a
+  /// stored value that is not above the price, so null here does not prove
+  /// nothing is stored.
+  final int? compareAtPrice;
   final double weight;
   final int stock;
   final int totalSold;
@@ -33,6 +39,7 @@ class SellerProductModel {
     required this.description,
     required this.condition,
     required this.price,
+    this.compareAtPrice,
     required this.weight,
     required this.stock,
     required this.totalSold,
@@ -58,6 +65,7 @@ class SellerProductModel {
       description: json.asString('description'),
       condition: json.asString('condition', 'new'),
       price: json.moneyInt('price').toDouble(),
+      compareAtPrice: json.moneyIntOrNull('compare_at_price'),
       weight: json.asDouble('weight'),
       stock: json.asInt('stock'),
       totalSold: json.asInt('total_sold'),
@@ -111,6 +119,14 @@ class SellerProductVariantModel {
   final String? id;
   final String name;
   final double price;
+
+  /// This variant's "harga sebelum diskon", whole rupiah; null for none.
+  final int? compareAtPrice;
+
+  /// Whether the seller changed [compareAtPrice] in the form. Only then is
+  /// the key sent on save (null clears the stored value); otherwise it is
+  /// left out and the API keeps what it has.
+  final bool compareAtPriceChanged;
   final int stock;
   final String? sku;
 
@@ -121,6 +137,8 @@ class SellerProductVariantModel {
     this.id,
     required this.name,
     required this.price,
+    this.compareAtPrice,
+    this.compareAtPriceChanged = false,
     required this.stock,
     this.sku,
     this.variantAttributes = const {},
@@ -132,6 +150,7 @@ class SellerProductVariantModel {
       id: json.asStringOrNull('id'),
       name: json.asString('name'),
       price: json.moneyInt('price').toDouble(),
+      compareAtPrice: json.moneyIntOrNull('compare_at_price'),
       stock: json.asInt('stock'),
       sku: json.asStringOrNull('sku'),
       variantAttributes: attrs is Map
@@ -153,9 +172,27 @@ class SellerProductVariantModel {
       id: clearId ? null : (id ?? this.id),
       name: name ?? this.name,
       price: price ?? this.price,
+      compareAtPrice: compareAtPrice,
+      compareAtPriceChanged: compareAtPriceChanged,
       stock: stock ?? this.stock,
       sku: sku ?? this.sku,
       variantAttributes: variantAttributes ?? this.variantAttributes,
+    );
+  }
+
+  /// The form's current "harga sebelum diskon" for this row ([value] null =
+  /// empty field). [changed] is whether it differs from what the row was
+  /// loaded with.
+  SellerProductVariantModel withCompareAtPrice(int? value, {required bool changed}) {
+    return SellerProductVariantModel(
+      id: id,
+      name: name,
+      price: price,
+      compareAtPrice: value,
+      compareAtPriceChanged: changed,
+      stock: stock,
+      sku: sku,
+      variantAttributes: variantAttributes,
     );
   }
 }
