@@ -26,6 +26,17 @@ class ProductDetailData {
   int get effectivePrice => selectedVariant?.price ?? product?.price ?? 0;
   int get effectiveStock => selectedVariant?.stock ?? product?.stock ?? 0;
 
+  /// Harga coret for the price shown, as the web's `displayedDiscount`: the
+  /// selected variant's, else the product's. A selected variant without a
+  /// discount shows none; it does not fall back to the product's (which is
+  /// the cheapest variant's).
+  int? get effectiveDiscountPercent => selectedVariant != null
+      ? selectedVariant!.discountPercent
+      : product?.discountPercent;
+  int? get effectiveCompareAtPrice => selectedVariant != null
+      ? selectedVariant!.compareAtPrice
+      : product?.compareAtPrice;
+
   ProductDetailData copyWith({
     ProductModel? product,
     bool? isLoading,

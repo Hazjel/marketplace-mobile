@@ -13,6 +13,7 @@ import 'package:blukios_marketplace/features/product/viewmodels/product_detail_v
 import 'package:blukios_marketplace/features/wishlist/viewmodels/wishlist_viewmodel.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
 import 'package:blukios_marketplace/shared/widgets/app_scaffold.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 import 'package:blukios_marketplace/shared/widgets/skeletons.dart';
 import 'package:blukios_marketplace/shared/widgets/state_views.dart';
 
@@ -106,14 +107,36 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    CurrencyFormatter.formatRupiah(viewModel.effectivePrice),
-                    style: AppTheme.priceLg.copyWith(
-                      color:
-                          isDark ? AppTheme.darkPrimary : AppTheme.primary,
-                    ),
+                  // Wraps: on a narrow screen the old price drops below.
+                  Wrap(
+                    spacing: AppTheme.spacingSM,
+                    runSpacing: AppTheme.spacingXS,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        CurrencyFormatter.formatRupiah(viewModel.effectivePrice),
+                        style: AppTheme.priceLg.copyWith(
+                          color:
+                              isDark ? AppTheme.darkPrimary : AppTheme.primary,
+                        ),
+                      ),
+                      if (viewModel.effectiveDiscountPercent != null)
+                        DiscountLine(
+                          percent: viewModel.effectiveDiscountPercent!,
+                          compareAtPrice: viewModel.effectiveCompareAtPrice,
+                          fontSize: 13,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: AppTheme.spacingSM),
+                  if ((product.store?.isVerified ?? false) ||
+                      product.isBestSeller) ...[
+                    ProductBadges(
+                      isVerified: product.store?.isVerified ?? false,
+                      isBestSeller: product.isBestSeller,
+                    ),
+                    const SizedBox(height: AppTheme.spacingSM),
+                  ],
                   Text(product.name, style: AppTheme.titleLg),
                   const SizedBox(height: AppTheme.spacingMD),
                   _StatsRow(product: product, effectiveStock: viewModel.effectiveStock),
