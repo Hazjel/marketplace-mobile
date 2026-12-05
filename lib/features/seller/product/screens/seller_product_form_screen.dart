@@ -255,6 +255,9 @@ class _SellerProductFormScreenState
     final formState = ref.watch(sellerProductFormProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
+    // A message of Save, else the one left by a failed load of the store or
+    // the categories.
+    final errorMessage = _errorMessage ?? formState.errorMessage;
 
     return AppScaffold(
       title: _isEditing ? 'Edit Produk' : 'Tambah Produk',
@@ -266,7 +269,7 @@ class _SellerProductFormScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_errorMessage != null) ...[
+                if (errorMessage != null) ...[
                   Container(
                     key: _errorKey,
                     padding: const EdgeInsets.all(AppTheme.spacingMD),
@@ -275,7 +278,7 @@ class _SellerProductFormScreenState
                       borderRadius: BorderRadius.circular(AppTheme.radiusXLCard),
                     ),
                     child: Text(
-                      _errorMessage!,
+                      errorMessage,
                       style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13),
                     ),
                   ),

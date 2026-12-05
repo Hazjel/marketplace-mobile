@@ -422,6 +422,36 @@ void main() {
     });
   });
 
+  // Found on a device: the category request failed, the store was thrown
+  // away with it, and Save answered "Data toko belum siap, coba lagi" every
+  // time, with nothing on screen saying what had gone wrong.
+  group('categories fail to load', () {
+    setUp(() {
+      when(() => categoryRepository.getCategoriesPaginated(
+            page: any(named: 'page'),
+            isParent: any(named: 'isParent'),
+            rowPerPage: any(named: 'rowPerPage'),
+          )).thenThrow(ApiException(message: 'is parent harus bernilai true atau false.', statusCode: 422));
+    });
+
+    testWidgets('the form says so, and an existing product can still be saved', (tester) async {
+      await pumpForm(tester, _existing(compareAtPrice: null));
+
+      expect(find.textContaining('Gagal memuat data toko/kategori'), findsOneWidget);
+      expect(find.textContaining('is parent harus bernilai true atau false.'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Nama Produk'), 'Kabel USB-C 2 m');
+      await save(tester);
+
+      expect(find.text('Data toko belum siap, coba lagi'), findsNothing);
+      final payload = sentUpdate();
+      expect(payload.storeId, 's1');
+      // The product keeps the category it had.
+      expect(payload.categoryId, 'c1');
+      expect(payload.name, 'Kabel USB-C 2 m');
+    });
+  });
+
   group('product with variants', () {
     const variants = [
       SellerProductVariantModel(id: 'v1', name: 'Merah', price: 100000, compareAtPrice: 120000, stock: 2),
