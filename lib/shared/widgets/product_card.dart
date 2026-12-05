@@ -6,6 +6,7 @@ import 'package:blukios_marketplace/core/utils/currency_formatter.dart';
 import 'package:blukios_marketplace/features/home/models/product_model.dart';
 import 'package:blukios_marketplace/features/wishlist/viewmodels/wishlist_viewmodel.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 
 class ProductCard extends ConsumerStatefulWidget {
   final ProductModel product;
@@ -81,6 +82,19 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                         ),
                       ),
 
+                    // On the photo, not in the text block: that block has no
+                    // spare line at 320dp. Bottom-left keeps clear of the
+                    // wishlist button.
+                    Positioned(
+                      left: 6,
+                      right: 6,
+                      bottom: 6,
+                      child: ProductBadges(
+                        isVerified: product.store?.isVerified ?? false,
+                        isBestSeller: product.isBestSeller,
+                      ),
+                    ),
+
                     // Wishlist toggle. 32px visual + 6px inset keeps the
                     // effective tap area comfortable without covering the image.
                     Positioned(
@@ -133,19 +147,12 @@ class _ProductCardState extends ConsumerState<ProductCard> {
               Expanded(
                 flex: 2,
                 child: Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Flexible(
-                        child: Text(
-                          product.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.bodySm,
-                        ),
-                      ),
-                      const Spacer(),
+                      // The name takes whatever height the lines below leave.
+                      Expanded(child: ProductCardName(product.name)),
                       Text(
                         CurrencyFormatter.formatRupiah(product.price),
                         maxLines: 1,
@@ -154,6 +161,11 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                           color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
                         ),
                       ),
+                      if (product.discountPercent != null)
+                        DiscountLine(
+                          percent: product.discountPercent!,
+                          compareAtPrice: product.compareAtPrice,
+                        ),
                       const SizedBox(height: 4),
                       Row(
                         children: [

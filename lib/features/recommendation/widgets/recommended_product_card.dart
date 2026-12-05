@@ -4,6 +4,7 @@ import 'package:blukios_marketplace/config/app_theme.dart';
 import 'package:blukios_marketplace/core/utils/currency_formatter.dart';
 import 'package:blukios_marketplace/features/recommendation/models/recommended_product_model.dart';
 import 'package:blukios_marketplace/shared/widgets/app_icon.dart';
+import 'package:blukios_marketplace/shared/widgets/product_badges.dart';
 
 /// Card for the leaner [RecommendedProductModel] payload returned by the
 /// recommendation service. Deliberately not [ProductCard] — that widget
@@ -61,6 +62,15 @@ class RecommendedProductCard extends StatelessWidget {
                             size: AppIconSize.xl, color: muted),
                       ),
                     ),
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
+                    child: ProductBadges(
+                      isVerified: product.isVerified,
+                      isBestSeller: product.isBestSeller,
+                    ),
+                  ),
                   if (product.stock <= 0)
                     Positioned.fill(
                       child: Container(
@@ -79,19 +89,11 @@ class RecommendedProductCard extends StatelessWidget {
             Expanded(
               flex: 2,
               child: Padding(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        product.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.bodySm,
-                      ),
-                    ),
-                    const Spacer(),
+                    Expanded(child: ProductCardName(product.name)),
                     Text(
                       CurrencyFormatter.formatRupiah(product.price),
                       maxLines: 1,
@@ -100,6 +102,11 @@ class RecommendedProductCard extends StatelessWidget {
                         color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
                       ),
                     ),
+                    if (product.discountPercent != null)
+                      DiscountLine(
+                        percent: product.discountPercent!,
+                        compareAtPrice: product.compareAtPrice,
+                      ),
                     const SizedBox(height: 4),
                     Text(
                       '${product.totalSold} terjual',
