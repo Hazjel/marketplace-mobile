@@ -92,14 +92,17 @@ class ProductDetailNotifier
       // Recommendations & view tracking only make sense once the product's
       // id is known — mirrors web's `fetchProduct` in ProductDetail.vue.
       final userId = ref.read(authProvider).currentUser?.id;
+      // Outlives this page: the user may be back on the home screen before
+      // the request finishes, and `ref` is unusable once this is disposed.
+      final container = ref.container;
       ref
           .read(recommendationRepositoryProvider)
           .trackView(productId: product.id, userId: userId)
           .then((_) {
         // The view just recorded belongs in the home screen's "Lanjut cek
         // ini, yuk" row, which is still mounted underneath this page.
-        if (userId != null && !_disposed) {
-          ref.invalidate(recentlyViewedProvider(userId));
+        if (userId != null) {
+          container.invalidate(recentlyViewedProvider(userId));
         }
       });
       ref.read(similarProductsProvider(product.id).notifier).load();

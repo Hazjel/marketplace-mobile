@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,6 +233,43 @@ void main() {
       verify(() => recommendationRepository.trackView(productId: 'rv-1', userId: 'user-1')).called(1);
       final refreshed = await container.read(recentlyViewedProvider('user-1').future);
       expect(refreshed.map((p) => p.id), ['rv-1']);
+    });
+
+    // Back on the home screen before the view POST has finished: the detail
+    // page is gone, the row still has to pick the view up.
+    test('is refetched when the user left the product page before the view was recorded', () async {
+      var calls = 0;
+      when(() => productRepository.getRecentlyViewed()).thenAnswer(
+        (_) async => ++calls == 1 ? [] : [_product('rv-1', 'Kabel USB-C')],
+      );
+      when(() => productRepository.getProductBySlug('slug-rv-1'))
+          .thenAnswer((_) async => _product('rv-1', 'Kabel USB-C'));
+      final viewRecorded = Completer<void>();
+      when(() => recommendationRepository.trackView(productId: 'rv-1', userId: 'user-1'))
+          .thenAnswer((_) => viewRecorded.future);
+      final container = ProviderContainer(overrides: overrides('user-1'));
+      addTearDown(container.dispose);
+      container.listen(recentlyViewedProvider('user-1'), (_, __) {});
+      expect(await container.read(recentlyViewedProvider('user-1').future), isEmpty);
+
+      var pageDisposed = false;
+      final page = container.listen(productDetailProvider('slug-rv-1'), (_, __) {});
+      final notifier = container.read(productDetailProvider('slug-rv-1').notifier);
+      notifier.ref.onDispose(() => pageDisposed = true);
+      await notifier.loadProduct();
+
+      // The user goes back; the POST is still on its way.
+      page.close();
+      await pumpEventQueue();
+      expect(pageDisposed, isTrue);
+      expect(calls, 1);
+
+      viewRecorded.complete();
+      await pumpEventQueue();
+
+      final refreshed = await container.read(recentlyViewedProvider('user-1').future);
+      expect(refreshed.map((p) => p.id), ['rv-1']);
+      expect(calls, 2);
     });
 
     test('is not fetched when a guest opens a product', () async {
