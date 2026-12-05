@@ -59,6 +59,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.read(homeProductsProvider.notifier).loadFirstPage(),
     ]);
     _loadPersonalizedRecommendations();
+    ref.invalidate(recentlyViewedProvider);
   }
 
   /// Only meaningful for a logged-in user — a guest pseudo-id doesn't match
@@ -99,6 +100,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               )
             else ...[
+              // First, as on the web's home page.
+              const SliverToBoxAdapter(child: _RecentlyViewedSection()),
               const SliverToBoxAdapter(child: _PromoBanner()),
               if (viewModel.categories.isNotEmpty)
                 SliverToBoxAdapter(
@@ -477,6 +480,50 @@ class _CategoryFallback extends StatelessWidget {
         size: AppIconSize.md,
         color: isDark ? AppTheme.darkPrimary : AppTheme.primary,
       ),
+    );
+  }
+}
+
+/// "Lanjut cek ini, yuk": the signed-in user's last viewed products as a
+/// horizontal row. Renders nothing for a guest (no request is made), while
+/// loading, when the list is empty and when the request failed.
+class _RecentlyViewedSection extends ConsumerWidget {
+  const _RecentlyViewedSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(authProvider.select((s) => s.currentUser?.id));
+    if (userId == null) return const SizedBox.shrink();
+
+    final products =
+        ref.watch(recentlyViewedProvider(userId)).valueOrNull ?? const [];
+    if (products.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: [
+        const _SectionHeader(title: 'Lanjut cek ini, yuk'),
+        SizedBox(
+          // 160 wide as on the web, at the product grid's 0.62 aspect.
+          height: 258,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLG),
+            itemCount: products.length,
+            separatorBuilder: (_, __) => const SizedBox(width: AppTheme.spacingSM),
+            itemBuilder: (context, index) {
+              final product = products[index];
+              return SizedBox(
+                width: 160,
+                child: ProductCard(
+                  product: product,
+                  onTap: () =>
+                      context.push(AppRoutes.productDetailPath(product.slug)),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

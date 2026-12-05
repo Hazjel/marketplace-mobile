@@ -45,6 +45,8 @@ class ApiConfig {
   static const String products = '/product';
   static const String productsPaginated = '/product/all/paginated';
   static const String productBySlug = '/product/slug';
+  // Signed-in only (auth:sanctum): the caller's last viewed products.
+  static const String productsRecentlyViewed = '/product/recently-viewed';
   static const String categories = '/product-category';
   static const String stores = '/store';
   static const String cart = '/cart';

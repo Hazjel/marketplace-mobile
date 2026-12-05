@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blukios_marketplace/core/providers.dart';
 import 'package:blukios_marketplace/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:blukios_marketplace/features/home/models/product_model.dart';
+import 'package:blukios_marketplace/features/home/viewmodels/home_viewmodel.dart'
+    show recentlyViewedProvider;
 import 'package:blukios_marketplace/features/recommendation/viewmodels/recommendation_viewmodel.dart';
 
 class ProductDetailData {
@@ -90,10 +92,16 @@ class ProductDetailNotifier
       // Recommendations & view tracking only make sense once the product's
       // id is known — mirrors web's `fetchProduct` in ProductDetail.vue.
       final userId = ref.read(authProvider).currentUser?.id;
-      ref.read(recommendationRepositoryProvider).trackView(
-            productId: product.id,
-            userId: userId,
-          );
+      ref
+          .read(recommendationRepositoryProvider)
+          .trackView(productId: product.id, userId: userId)
+          .then((_) {
+        // The view just recorded belongs in the home screen's "Lanjut cek
+        // ini, yuk" row, which is still mounted underneath this page.
+        if (userId != null && !_disposed) {
+          ref.invalidate(recentlyViewedProvider(userId));
+        }
+      });
       ref.read(similarProductsProvider(product.id).notifier).load();
     } catch (e) {
       if (_disposed) return;
