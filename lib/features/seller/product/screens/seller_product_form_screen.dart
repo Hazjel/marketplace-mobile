@@ -63,6 +63,7 @@ class _SellerProductFormScreenState
   String? _categoryId;
   final List<SellerProductNewImage> _newImages = [];
   String? _errorMessage;
+  final _errorKey = GlobalKey();
 
   /// Stable identities for the variant rows in the provider's list, so each
   /// `_VariantRowEditor`'s own `TextEditingController`s survive provider
@@ -175,6 +176,20 @@ class _SellerProductFormScreenState
     setState(() => _variantRowKeys.removeAt(index));
   }
 
+  /// Shows [message] in the banner at the top of the form and scrolls to it:
+  /// Save is at the bottom, where the banner is out of view.
+  void _showError(String message) {
+    setState(() => _errorMessage = message);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final banner = _errorKey.currentContext;
+      if (banner == null) return;
+      Scrollable.ensureVisible(
+        banner,
+        duration: const Duration(milliseconds: 200),
+      );
+    });
+  }
+
   Future<void> _submit() async {
     // The same parse as the price field's validator, so what was checked is
     // what is saved.
@@ -182,17 +197,17 @@ class _SellerProductFormScreenState
     if (!_formKey.currentState!.validate() || price == null) return;
 
     if (_categoryId == null) {
-      setState(() => _errorMessage = 'Pilih kategori produk');
+      _showError('Pilih kategori produk');
       return;
     }
     if (!_hasExistingImages && _newImages.isEmpty) {
-      setState(() => _errorMessage = 'Tambahkan minimal satu gambar produk');
+      _showError('Tambahkan minimal satu gambar produk');
       return;
     }
 
     final formState = ref.read(sellerProductFormProvider);
     if (formState.hasVariants && formState.variants.isEmpty) {
-      setState(() => _errorMessage = 'Tambahkan minimal satu varian');
+      _showError('Tambahkan minimal satu varian');
       return;
     }
 
@@ -200,7 +215,7 @@ class _SellerProductFormScreenState
 
     final storeId = formState.store?.id;
     if (storeId == null) {
-      setState(() => _errorMessage = 'Data toko belum siap, coba lagi');
+      _showError('Data toko belum siap, coba lagi');
       return;
     }
 
@@ -231,9 +246,7 @@ class _SellerProductFormScreenState
       Navigator.of(context).pop();
     } else {
       final refreshed = ref.read(sellerProductFormProvider);
-      setState(
-        () => _errorMessage = refreshed.errorMessage ?? 'Gagal menyimpan produk',
-      );
+      _showError(refreshed.errorMessage ?? 'Gagal menyimpan produk');
     }
   }
 
@@ -255,6 +268,7 @@ class _SellerProductFormScreenState
               children: [
                 if (_errorMessage != null) ...[
                   Container(
+                    key: _errorKey,
                     padding: const EdgeInsets.all(AppTheme.spacingMD),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEE2E2),

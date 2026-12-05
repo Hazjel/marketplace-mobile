@@ -100,9 +100,14 @@ void main() {
         ));
   });
 
-  Future<void> pumpForm(WidgetTester tester, SellerProductModel? existing) async {
+  Future<void> pumpForm(
+    WidgetTester tester,
+    SellerProductModel? existing, {
+    // Tall enough to show the whole form at once, unless a test says otherwise.
+    Size size = const Size(800, 4000),
+  }) async {
     _ignoreListTileInkAssertion();
-    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -370,6 +375,50 @@ void main() {
 
       expect(find.text(aboveMax), findsOneWidget);
       verifyNever(() => repository.updateProduct(any(), any()));
+    });
+  });
+
+  // On a phone the form is longer than the screen: Save is at its bottom and
+  // the message at its top.
+  group('error message on a 390 x 800 phone', () {
+    const phone = Size(390, 800);
+
+    Future<void> scrollToSaveAndTap(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Simpan Perubahan'));
+      await tester.pumpAndSettle();
+      // The top of the form is out of view from here.
+      expect(find.widgetWithText(TextFormField, 'Nama Produk').hitTestable(), findsNothing);
+      await save(tester);
+    }
+
+    testWidgets('the API message is on screen after Save', (tester) async {
+      const message = 'Harga sebelum diskon harus lebih tinggi dari harga jual.';
+      when(() => repository.updateProduct(any(), any())).thenThrow(ValidationException.fromBody(const {
+        'success': false,
+        'message': 'Validasi gagal',
+        'errors': {
+          'compare_at_price': [message],
+        },
+      }));
+      await pumpForm(tester, _existing(), size: phone);
+
+      await scrollToSaveAndTap(tester);
+
+      verify(() => repository.updateProduct('p1', any())).called(1);
+      expect(find.text(message).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a message of the form itself is on screen after Save', (tester) async {
+      await pumpForm(tester, _existing(), size: phone);
+      await tester.ensureVisible(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+
+      await scrollToSaveAndTap(tester);
+
+      verifyNever(() => repository.updateProduct(any(), any()));
+      expect(find.text('Tambahkan minimal satu varian').hitTestable(), findsOneWidget);
     });
   });
 
