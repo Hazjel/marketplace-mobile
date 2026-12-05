@@ -269,10 +269,10 @@ void main() {
   // the field accepts and what is saved: "0x186a0" used to pass the check as
   // hexadecimal 100000 and then be saved as 0.
   group('selling price', () {
-    const rejected = {'hexadecimal': '0x186a0', 'with a decimal point': '100000.5', 'empty': ''};
+    const rejected = {'a hexadecimal': '0x186a0', 'a decimal-point': '100000.5', 'an empty': ''};
 
     for (final MapEntry(key: kind, value: text) in rejected.entries) {
-      testWidgets('rejects a $kind price before anything is sent', (tester) async {
+      testWidgets('rejects $kind price before anything is sent', (tester) async {
         await pumpForm(tester, _existing(compareAtPrice: null));
 
         await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)'), text);
@@ -282,7 +282,7 @@ void main() {
         verifyNever(() => repository.updateProduct(any(), any()));
       });
 
-      testWidgets('rejects a $kind variant price before anything is sent', (tester) async {
+      testWidgets('rejects $kind variant price before anything is sent', (tester) async {
         await pumpForm(
           tester,
           _existing(
