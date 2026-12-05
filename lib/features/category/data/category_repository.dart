@@ -34,7 +34,9 @@ class CategoryRepository {
         'page': page,
         'row_per_page': rowPerPage,
         if (search != null && search.isNotEmpty) 'search': search,
-        if (isParent != null) 'is_parent': isParent,
+        // 1/0, not the Dart bool: in a query string that is "true"/"false",
+        // which the API's `boolean` rule rejects with a 422.
+        if (isParent != null) 'is_parent': isParent ? 1 : 0,
       },
     );
 
