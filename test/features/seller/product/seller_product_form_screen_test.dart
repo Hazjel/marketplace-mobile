@@ -260,20 +260,41 @@ void main() {
     });
   });
 
-  // The API takes whole rupiah only (`integer`); a decimal used to be sent on
-  // and rejected there.
+  // The API takes whole rupiah only (`integer`). One parse decides both what
+  // the field accepts and what is saved: "0x186a0" used to pass the check as
+  // hexadecimal 100000 and then be saved as 0.
   group('selling price', () {
-    testWidgets('rejects a price with decimals before anything is sent', (tester) async {
-      await pumpForm(tester, _existing(compareAtPrice: null));
+    const rejected = {'hexadecimal': '0x186a0', 'with a decimal point': '100000.5', 'empty': ''};
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)'), '100000.5');
-      await save(tester);
+    for (final MapEntry(key: kind, value: text) in rejected.entries) {
+      testWidgets('rejects a $kind price before anything is sent', (tester) async {
+        await pumpForm(tester, _existing(compareAtPrice: null));
 
-      expect(find.text('Harga tidak valid'), findsOneWidget);
-      verifyNever(() => repository.updateProduct(any(), any()));
-    });
+        await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)'), text);
+        await save(tester);
 
-    testWidgets('rejects a variant price with decimals before anything is sent', (tester) async {
+        expect(find.text('Harga tidak valid'), findsOneWidget);
+        verifyNever(() => repository.updateProduct(any(), any()));
+      });
+
+      testWidgets('rejects a $kind variant price before anything is sent', (tester) async {
+        await pumpForm(
+          tester,
+          _existing(
+            compareAtPrice: null,
+            variants: const [SellerProductVariantModel(id: 'v1', name: 'Merah', price: 100000, stock: 2)],
+          ),
+        );
+
+        await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)').last, text);
+        await save(tester);
+
+        expect(find.text('Tidak valid'), findsOneWidget);
+        verifyNever(() => repository.updateProduct(any(), any()));
+      });
+    }
+
+    testWidgets('saves the whole number typed, for the product and for a variant', (tester) async {
       await pumpForm(
         tester,
         _existing(
@@ -282,11 +303,36 @@ void main() {
         ),
       );
 
-      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)').last, '100000.5');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)').first, ' 120000 ');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Harga (Rp)').last, '125000');
       await save(tester);
 
-      expect(find.text('Tidak valid'), findsOneWidget);
+      final payload = sentUpdate();
+      expect(payload.price, 120000);
+      expect(payload.variants.single.price, 125000);
+    });
+
+    // While the text is not a number the row keeps its last price instead of
+    // dropping to 0; correcting the text saves the corrected number.
+    testWidgets('a variant price mistyped on the way is not saved as 0', (tester) async {
+      await pumpForm(
+        tester,
+        _existing(
+          compareAtPrice: null,
+          variants: const [SellerProductVariantModel(id: 'v1', name: 'Merah', price: 100000, stock: 2)],
+        ),
+      );
+      final field = find.widgetWithText(TextFormField, 'Harga (Rp)').last;
+
+      await tester.enterText(field, '0x1d4c0');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Nama Varian'), 'Merah Tua');
+      await save(tester);
       verifyNever(() => repository.updateProduct(any(), any()));
+
+      await tester.enterText(field, '120000');
+      await save(tester);
+
+      expect(sentUpdate().variants.single.price, 120000);
     });
   });
 

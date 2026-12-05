@@ -176,7 +176,10 @@ class _SellerProductFormScreenState
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    // The same parse as the price field's validator, so what was checked is
+    // what is saved.
+    final price = parseWholeNumber(_priceController.text);
+    if (!_formKey.currentState!.validate() || price == null) return;
 
     if (_categoryId == null) {
       setState(() => _errorMessage = 'Pilih kategori produk');
@@ -207,8 +210,8 @@ class _SellerProductFormScreenState
       name: _nameController.text.trim(),
       description: _descriptionController.text.trim(),
       condition: _condition,
-      price: double.tryParse(_priceController.text.trim()) ?? 0,
-      compareAtPrice: int.tryParse(_compareAtController.text.trim()),
+      price: price.toDouble(),
+      compareAtPrice: parseWholeNumber(_compareAtController.text),
       compareAtPriceChanged:
           _compareAtController.text.trim() != _initialCompareAt,
       weight: double.tryParse(_weightController.text.trim()) ?? 0,
@@ -344,7 +347,7 @@ class _SellerProductFormScreenState
                   ),
                   // Whole rupiah only, as the API requires.
                   validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
+                    final n = parseWholeNumber(v ?? '');
                     if (n == null || n < 0) return 'Harga tidak valid';
                     return null;
                   },
@@ -704,13 +707,15 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
       widget.variant
           .copyWith(
             name: _nameController.text.trim(),
-            price: double.tryParse(_priceController.text.trim()) ?? 0,
+            // Text that is not a whole number leaves the row's last price;
+            // the field's validator refuses to save it.
+            price: parseWholeNumber(_priceController.text)?.toDouble(),
             stock: int.tryParse(_stockController.text.trim()) ?? 0,
             sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
             variantAttributes: attrs,
           )
           .withCompareAtPrice(
-            int.tryParse(compareAt),
+            parseWholeNumber(compareAt),
             changed: compareAt != _initialCompareAt,
           ),
     );
@@ -786,7 +791,7 @@ class _VariantRowEditorState extends State<_VariantRowEditor> {
                   decoration: const InputDecoration(labelText: 'Harga (Rp)'),
                   onChanged: (_) => _emitChange(),
                   validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
+                    final n = parseWholeNumber(v ?? '');
                     if (n == null || n < 0) return 'Tidak valid';
                     return null;
                   },

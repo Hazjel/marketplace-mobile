@@ -50,6 +50,20 @@ SellerProductPayload _payload({
 }
 
 void main() {
+  group('parseWholeNumber', () {
+    test('reads decimal digits, with spaces around them', () {
+      expect(parseWholeNumber('100000'), 100000);
+      expect(parseWholeNumber(' 100000 '), 100000);
+      expect(parseWholeNumber('0'), 0);
+    });
+
+    test('reads nothing else: no hexadecimal, decimal point, exponent or empty text', () {
+      for (final text in const ['0x186a0', '0X186A0', '100000.5', '100000.0', '1e5', '', '   ', 'abc', '100 000']) {
+        expect(parseWholeNumber(text), isNull, reason: '"$text"');
+      }
+    });
+  });
+
   group('compareAtPriceError (API rule CompareAtPrice)', () {
     test('empty means no harga sebelum diskon', () {
       expect(compareAtPriceError('100000', ''), isNull);
@@ -78,6 +92,8 @@ void main() {
       expect(compareAtPriceError('100000', '150000.5'), _mustBeHigher);
       expect(compareAtPriceError('100000', 'abc'), _mustBeHigher);
       expect(compareAtPriceError('100000', '-5'), _mustBeHigher);
+      // Hexadecimal for 150000.
+      expect(compareAtPriceError('100000', '0x249f0'), _mustBeHigher);
     });
 
     // The price field reports its own error; there is nothing to compare with.

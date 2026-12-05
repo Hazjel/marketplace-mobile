@@ -19,6 +19,11 @@ class SellerProductNewImage {
   }
 }
 
+/// A whole number written in decimal digits, or null. The one parse behind the
+/// price fields' checks and what is saved: a plain `int.tryParse` also reads
+/// "0x186a0" (hexadecimal), which `double.tryParse` does not.
+int? parseWholeNumber(String text) => int.tryParse(text.trim(), radix: 10);
+
 const _compareAtMustBeHigher =
     'Harga sebelum diskon harus lebih tinggi dari harga jual. Naikkan atau kosongkan harga sebelum diskon.';
 const _compareAtMaxDiscount =
@@ -33,10 +38,10 @@ String? compareAtPriceError(String price, String compareAt) {
   final text = compareAt.trim();
   if (text.isEmpty) return null;
 
-  final value = int.tryParse(text);
+  final value = parseWholeNumber(text);
   if (value == null || value < 1) return _compareAtMustBeHigher;
 
-  final sellingPrice = int.tryParse(price.trim());
+  final sellingPrice = parseWholeNumber(price);
   if (sellingPrice == null) return null;
   if (value <= sellingPrice) return _compareAtMustBeHigher;
   if ((value - sellingPrice) * 100 > value * 90) return _compareAtMaxDiscount;
