@@ -341,6 +341,19 @@ void main() {
     });
   });
 
+  // The API takes kilograms and multiplies by 1000 for the shipping cost, so a
+  // "gram" label turns 20 g into a 20 kg parcel.
+  testWidgets('asks for the weight in kilograms and sends it as typed', (tester) async {
+    await pumpForm(tester, _existing());
+
+    expect(find.textContaining('(gram)'), findsNothing);
+    expect(find.text('Contoh: 0.5 untuk 500 gram'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Berat (kg)'), '0.5');
+    await save(tester);
+
+    expect(sentUpdate().weight, 0.5);
+  });
+
   // Product::MAX_PRICE on the API: the form says so itself instead of sending.
   group('maximum harga sebelum diskon', () {
     const aboveMax = 'Harga sebelum diskon tidak boleh lebih besar dari Rp1.000.000.000.000.';
