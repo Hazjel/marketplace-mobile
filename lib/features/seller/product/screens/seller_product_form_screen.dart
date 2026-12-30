@@ -391,7 +391,12 @@ class _SellerProductFormScreenState
                 TextFormField(
                   controller: _weightController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Berat (gram)'),
+                  // Kilograms, as the API requires.
+                  decoration: const InputDecoration(
+                    labelText: 'Berat (kg)',
+                    helperText: 'Contoh: 0.5 untuk 500 gram',
+                    helperMaxLines: 2,
+                  ),
                   validator: (v) {
                     final n = double.tryParse((v ?? '').trim());
                     if (n == null || n < 0) return 'Berat tidak valid';
